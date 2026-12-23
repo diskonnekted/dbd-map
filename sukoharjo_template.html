@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIS Heatmap DBD Kabupaten Sukoharjo (2023–2025)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    #map { width: 100%; height: 540px; z-index: 1; }
+    @media (min-width: 1024px) {
+      #map { height: calc(100vh - 208px); min-height: 540px; max-height: 760px; }
+    }
+    .kec-label-badge {
+      display: inline-block;
+      width: max-content;
+      background: rgba(15, 23, 42, 0.84);
+      color: #ffffff;
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: center;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .kec-label-badge.hotspot {
+      background: rgba(153, 27, 27, 0.94);
+      border-color: #fde047;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
+      padding: 0;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px;
+      font-family: 'Inter', sans-serif;
+    }
+    .thermal-bar {
+      background: linear-gradient(90deg, #fef9c3 0%, #fde047 25%, #fb923c 55%, #ef4444 80%, #991b1b 100%);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-amber-500 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
+            GIS Heatmap DBD Kabupaten Sukoharjo
+          </h1>
+          <p class="text-xs text-slate-500">
+            Partisi 12 Kecamatan (GADM 4.1) &bull; Latar Google Maps &bull; Data Resmi Open Data Sukoharjo 2023–2025
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Year Switcher -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200" role="group" aria-label="Pilih Tahun">
+          <button type="button" data-year="2023" class="year-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900">2023</button>
+          <button type="button" data-year="2024" class="year-btn px-2.5 py-1 text-xs font-semibold rounded-md transition bg-white text-red-700 shadow-sm">2024</button>
+          <button type="button" data-year="2025" class="year-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900">2025</button>
+          <button type="button" data-year="all" class="year-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900">2023–2025</button>
+        </div>
+
+        <!-- Metric Selector -->
+        <select id="metricSelect" class="text-xs font-semibold bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500">
+          <option value="kasus" selected>Metrik: Kasus DBD (Jiwa)</option>
+          <option value="ir">Metrik: IR DBD (/100.000 Penduduk)</option>
+          <option value="kepadatan">Metrik: Kepadatan Penduduk (Jiwa/km²)</option>
+          <option value="hujan_rerata">Metrik: Rerata Curah Hujan (mm/bln)</option>
+        </select>
+
+        <!-- About / Sumber Data Button -->
+        <button type="button" id="openAboutBtn" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-lg px-2.5 py-1.5 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          About
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 py-3 flex-1 flex flex-col gap-3">
+
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-sm">
+        <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wider" id="kpi1Label">Total Kasus DBD (2024)</div>
+        <div class="mt-0.5 flex items-baseline gap-2">
+          <span class="text-xl font-extrabold text-slate-900" id="kpi1Value">-</span>
+          <span class="text-xs font-semibold text-red-600" id="kpi1Sub">-</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-sm">
+        <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wider" id="kpi2Label">IR Kabupaten (/100.000)</div>
+        <div class="mt-0.5 flex items-baseline gap-2">
+          <span class="text-xl font-extrabold text-slate-900" id="kpi2Value">-</span>
+          <span class="text-xs text-slate-500" id="kpi2Sub">-</span>
+        </div>
+      </div>
+
+      <button type="button" id="kpiHotspotBtn" class="text-left bg-gradient-to-r from-red-50 to-amber-50 hover:from-red-100 hover:to-amber-100 transition rounded-xl border border-red-200 px-3.5 py-2.5 shadow-sm">
+        <div class="text-[11px] font-semibold text-red-700 uppercase tracking-wider flex items-center justify-between">
+          <span>Hotspot Tertinggi</span>
+          <span class="text-[10px] font-medium text-red-600 underline">Fokus Peta</span>
+        </div>
+        <div class="mt-0.5 flex items-baseline gap-2">
+          <span class="text-xl font-extrabold text-red-800" id="kpi3Value">-</span>
+          <span class="text-xs font-semibold text-amber-800" id="kpi3Sub">-</span>
+        </div>
+      </button>
+
+      <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-sm">
+        <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wider" id="kpi4Label">Rata-rata Curah Hujan</div>
+        <div class="mt-0.5 flex items-baseline gap-2">
+          <span class="text-xl font-extrabold text-slate-900" id="kpi4Value">-</span>
+          <span class="text-xs text-slate-500" id="kpi4Sub">-</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map + Analytics Split -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+      <!-- Left: GIS Map Container (8 cols) -->
+      <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- Map Toolbar -->
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Display Mode -->
+            <div class="inline-flex bg-white border border-slate-200 rounded-lg p-0.5 text-xs">
+              <button type="button" data-mode="kombinasi" class="mode-btn px-2.5 py-1 rounded-md font-semibold bg-slate-900 text-white transition">Partisi + Heatmap</button>
+              <button type="button" data-mode="heatmap" class="mode-btn px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Heatmap Saja</button>
+              <button type="button" data-mode="partisi" class="mode-btn px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Partisi Saja</button>
+            </div>
+
+            <!-- Basemap Selector -->
+            <select id="basemapSelect" class="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400">
+              <option value="gmaps_m" selected>Latar: Google Maps</option>
+              <option value="gmaps_y">Latar: Google Hybrid</option>
+              <option value="gmaps_s">Latar: Google Satelit</option>
+              <option value="gmaps_p">Latar: Google Terrain</option>
+              <option value="arcgis">Latar: ArcGIS Street</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer select-none">
+              <input type="checkbox" id="toggleLabels" checked class="rounded border-slate-300 text-red-600 focus:ring-red-500" />
+              Label Kecamatan
+            </label>
+            <button type="button" id="resetViewBtn" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold transition">
+              Reset Peta
+            </button>
+          </div>
+        </div>
+
+        <!-- Map Canvas Wrapper -->
+        <div class="relative">
+          <div id="map"></div>
+
+          <!-- Floating Legend (Bottom Left) -->
+          <div class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl p-2.5 shadow-md w-56 pointer-events-auto">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold text-slate-800" id="legendTitle">Kasus DBD (2024)</span>
+              <span class="text-[10px] font-semibold text-red-700 bg-red-50 px-1.5 py-0.5 rounded">Heatmap</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full thermal-bar border border-slate-200"></div>
+            <div class="flex justify-between text-[10px] font-semibold text-slate-600 mt-1">
+              <span id="legendMin">0</span>
+              <span id="legendMid">-</span>
+              <span id="legendMax" class="text-red-700 font-bold">-</span>
+            </div>
+            <div class="mt-2 pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-[10px] text-slate-600">
+                <span>Opacity Partisi</span>
+                <input type="range" id="opacitySlider" min="0" max="85" value="48" class="w-24 accent-red-600" />
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[10px] text-slate-600">
+                <span>Radius Heatmap</span>
+                <input type="range" id="radiusSlider" min="24" max="72" value="46" class="w-24 accent-red-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Period Analysis Text Card -->
+        <div class="px-4 py-3 bg-gradient-to-r from-slate-50 to-white border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-red-700" id="periodAnalysisTitle">Analisis Periode 2024</h3>
+            <span class="text-[11px] font-semibold text-slate-500" id="periodAnalysisTag">Fase Lonjakan Musim Basah</span>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed" id="periodAnalysisText">-</p>
+        </div>
+      </div>
+
+      <!-- Right: Sidebar Panel (4 cols) -->
+      <aside class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- Tabs -->
+        <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+          <button type="button" data-tab="peringkat" class="side-tab py-2.5 border-b-2 border-red-600 text-red-700 bg-white transition">Peringkat</button>
+          <button type="button" data-tab="detail" class="side-tab py-2.5 border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">Detail Wilayah</button>
+          <button type="button" data-tab="korelasi" class="side-tab py-2.5 border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">Korelasi</button>
+        </div>
+
+        <!-- Tab 1: Peringkat 12 Kecamatan -->
+        <div id="tab-peringkat" class="p-3.5 space-y-2.5 max-h-[610px] overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider" id="rankHeader">Peringkat Kecamatan</h2>
+            <span class="text-[11px] text-slate-500">Klik untuk fokus peta</span>
+          </div>
+          <div id="rankingList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Tab 2: Detail Kecamatan -->
+        <div id="tab-detail" class="hidden p-3.5 space-y-3 max-h-[610px] overflow-y-auto">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-red-600">Kecamatan / Puskesmas</span>
+              <h2 class="text-lg font-extrabold text-slate-900 leading-tight" id="detailName">-</h2>
+            </div>
+            <select id="detailKecSelect" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800"></select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs" id="detailMetricsGrid"></div>
+
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <div class="text-[11px] font-bold text-slate-700 mb-1.5">Tren Kasus DBD (2023–2025)</div>
+            <div class="relative h-36">
+              <canvas id="detailDbdChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <div class="text-[11px] font-bold text-slate-700 mb-1.5" id="detailRainTitle">Curah Hujan Bulanan (mm)</div>
+            <div class="relative h-36">
+              <canvas id="detailRainChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Analisis Korelasi -->
+        <div id="tab-korelasi" class="hidden p-3.5 space-y-2.5 max-h-[610px] overflow-y-auto">
+          <!-- Mode Uji Statistik -->
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Metode Uji Panel</label>
+            <div class="grid grid-cols-3 bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold">
+              <button type="button" data-corrmode="pooled" class="corrmode-btn py-1.5 rounded-md transition text-slate-600 hover:text-slate-900">Pooled (n=36)</button>
+              <button type="button" data-corrmode="within" class="corrmode-btn py-1.5 rounded-md transition bg-white text-red-700 shadow-sm">Fixed Effects</button>
+              <button type="button" data-corrmode="nomojo" class="corrmode-btn py-1.5 rounded-md transition text-slate-600 hover:text-slate-900">Tanpa Mojolaban</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sumbu Y (Outcome)</label>
+              <select id="corrYSelect" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1.5">
+                <option value="kasus" selected>Kasus DBD</option>
+                <option value="ir">IR DBD (/100 rb)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sumbu X (Faktor)</label>
+              <select id="corrXSelect" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1.5">
+                <option value="hujan_rerata" selected>Rerata Curah Hujan (mm/bln)</option>
+                <option value="kepadatan">Kepadatan Penduduk</option>
+                <option value="penduduk">Jumlah Penduduk</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div class="text-[10px] font-semibold text-slate-500 uppercase" id="corrPearsonLabel">Pearson r (FE)</div>
+              <div class="text-lg font-extrabold text-slate-900 mt-0.5" id="corrPearson">-</div>
+              <div class="text-[11px] font-medium" id="corrPearsonNote">-</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div class="text-[10px] font-semibold text-slate-500 uppercase" id="corrSpearmanLabel">Spearman &rho; (FE)</div>
+              <div class="text-lg font-extrabold text-slate-900 mt-0.5" id="corrSpearman">-</div>
+              <div class="text-[11px] font-medium" id="corrSpearmanNote">-</div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+            <div class="flex items-center justify-between mb-1">
+              <div class="text-[11px] font-bold text-slate-700" id="corrChartTitle">Scatter Plot + Garis Tren OLS</div>
+              <span class="text-[10px] font-semibold text-slate-500" id="corrSampleBadge">n = 36</span>
+            </div>
+            <div class="relative h-44">
+              <canvas id="corrScatterChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Perbandingan 3 Metode -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Perbandingan 3 Metode (Pasangan Aktif)</div>
+            <div class="space-y-1 text-[11px]" id="corrCompareList"></div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900 leading-relaxed" id="corrInsight">
+            -
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Footer Credit -->
+  <footer class="bg-white border-t border-slate-200 mt-2">
+    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex items-center gap-2">
+        <button type="button" id="footerAboutBtn" class="font-semibold text-slate-700 hover:text-red-700 underline underline-offset-2 transition">
+          About &amp; Sumber Data
+        </button>
+        <span class="text-slate-300">&bull;</span>
+        <span>Open Data Kabupaten Sukoharjo (2023–2025) &amp; GADM 4.1</span>
+      </div>
+      <div>
+        <a href="https://lynk.id/drpmh" target="_blank" rel="noopener noreferrer" class="font-semibold text-red-700 hover:text-red-800 hover:underline transition">
+          developed by dr.Penggalih untuk latihan pemanfaatan Ai dalam pembuatan GIS kesehatan
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- About & Sumber Data Modal -->
+  <div id="aboutModal" class="hidden fixed inset-0 z-[1000] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="aboutModalTitle" class="text-sm font-extrabold text-slate-900">About &amp; Informasi Sumber Data</h2>
+          <p class="text-[11px] text-slate-500">GIS Heatmap Epidemiologi DBD Kabupaten Sukoharjo (2023–2025)</p>
+        </div>
+        <button type="button" id="closeAboutBtn" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition" aria-label="Tutup">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3.5 text-xs text-slate-700 max-h-[75vh] overflow-y-auto">
+        <div>
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-red-700 mb-1.5">Sumber Data Resmi</h3>
+          <ul class="space-y-2">
+            <li class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div class="font-bold text-slate-900">1. Kasus &amp; Kematian DBD (2023–2025)</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">Dinas Kesehatan Kabupaten Sukoharjo melalui Portal Open Data Kabupaten Sukoharjo (Tabel 72 Tahun 2023 &amp; 2024; Tabel 75 Tahun 2025) mencakup 12 Kecamatan / Puskesmas.</p>
+            </li>
+            <li class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div class="font-bold text-slate-900">2. Curah Hujan Bulanan &amp; Rerata Tahunan (2023–2025)</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">Dinas Pertanian dan Perikanan Kabupaten Sukoharjo (Open Data Sukoharjo, <code>data.sukoharjokab.go.id</code>). Rerata tahunan dihitung sebagai total curah hujan tahunan dibagi 12 bulan (mm/bln).</p>
+            </li>
+            <li class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div class="font-bold text-slate-900">3. Kependudukan &amp; Luas Wilayah</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">Dinas Kependudukan dan Pencatatan Sipil (Disdukcapil) Kabupaten Sukoharjo (DKB Semester 2 Tahun 2023–2025) dan luas wilayah 466,66 km² dari Dinas Pertanian dan Perikanan.</p>
+            </li>
+            <li class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div class="font-bold text-slate-900">4. Peta Dasar &amp; Batas Administrasi</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">Poligon batas 12 kecamatan bersumber dari GADM v4.1 (<code>gadm41_IDN_3</code>) yang dipadukan dengan latar peta Google Maps (Streets, Hybrid, Satelit, Terrain) dan ArcGIS World Street Map.</p>
+            </li>
+          </ul>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900">
+          <div class="font-bold mb-0.5">Catatan Metodologi</div>
+          Seluruh uji korelasi (Pooled $n=36$, Within-Kecamatan Fixed Effects $	ext{df}=23$, dan Sensitivitas Tanpa Mojolaban $n=33$) dihitung langsung dari data panel terverifikasi. Data DBD terbuka tersedia pada resolusi tahunan sehingga efek jeda bulanan (<i>time-lag</i>) belum dapat diuji langsung.
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="text-[11px] text-slate-500">Kredit Pengembang</div>
+          <a href="https://lynk.id/drpmh" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 hover:text-red-800 hover:underline">
+            developed by dr.Penggalih untuk latihan pemanfaatan Ai dalam pembuatan GIS kesehatan
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUKOHARJO_GEOJSON = {"type":"FeatureCollection","features":[{"type":"Feature","properties":{"id":"BAKI","nama":"Baki","luas_km2":21.97},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.7892,-7.6417],[110.7819,-7.638],[110.7808,-7.6351],[110.7783,-7.6355],[110.777,-7.633],[110.7726,-7.6402],[110.7635,-7.636],[110.7684,-7.6267],[110.7664,-7.6257],[110.7673,-7.6236],[110.7651,-7.6202],[110.7604,-7.6192],[110.7615,-7.613],[110.7649,-7.6104],[110.7654,-7.6054],[110.7634,-7.6034],[110.7666,-7.6007],[110.7661,-7.5936],[110.765,-7.5934],[110.7662,-7.5916],[110.7501,-7.5855],[110.7558,-7.5814],[110.7624,-7.5859],[110.763,-7.5847],[110.7597,-7.5823],[110.7684,-7.585],[110.7695,-7.5805],[110.7656,-7.5797],[110.766,-7.5769],[110.7631,-7.5763],[110.7712,-7.5695],[110.773,-7.5694],[110.7737,-7.5715],[110.7798,-7.5754],[110.7871,-7.5752],[110.7867,-7.577],[110.7906,-7.5835],[110.7847,-7.5855],[110.7849,-7.5868],[110.7839,-7.5861],[110.7838,-7.5894],[110.7859,-7.5897],[110.7855,-7.5927],[110.7877,-7.5956],[110.7945,-7.5997],[110.7927,-7.6037],[110.7951,-7.6046],[110.7912,-7.606],[110.8001,-7.6091],[110.7994,-7.6109],[110.8026,-7.6122],[110.8009,-7.6128],[110.7989,-7.6176],[110.7961,-7.6171],[110.7947,-7.6209],[110.7912,-7.6225],[110.7938,-7.625],[110.7931,-7.627],[110.7988,-7.6323],[110.8009,-7.6325],[110.7997,-7.6353],[110.7924,-7.6395],[110.7913,-7.6422],[110.7892,-7.6417]]]]}},{"type":"Feature","properties":{"id":"BENDOSARI","nama":"Bendosari","luas_km2":52.99},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.9229,-7.7175],[110.9191,-7.7206],[110.9193,-7.7229],[110.9135,-7.7223],[110.9085,-7.7256],[110.91,-7.7185],[110.9021,-7.7168],[110.9012,-7.7117],[110.8966,-7.7111],[110.8905,-7.7129],[110.8848,-7.7118],[110.8835,-7.7133],[110.8688,-7.7109],[110.8696,-7.7056],[110.8758,-7.701],[110.8701,-7.6999],[110.8706,-7.6975],[110.8693,-7.6972],[110.8677,-7.6999],[110.8634,-7.7008],[110.86,-7.6985],[110.8606,-7.6974],[110.8566,-7.6966],[110.8576,-7.694],[110.8559,-7.6894],[110.8575,-7.6839],[110.842,-7.6766],[110.8394,-7.6728],[110.8372,-7.6737],[110.8384,-7.6713],[110.8334,-7.671],[110.834,-7.6677],[110.8286,-7.6658],[110.8338,-7.6556],[110.8311,-7.6514],[110.832,-7.6499],[110.8305,-7.6456],[110.8344,-7.6472],[110.8351,-7.6454],[110.8363,-7.6479],[110.8435,-7.6509],[110.8472,-7.6422],[110.8535,-7.6393],[110.8538,-7.6415],[110.8572,-7.6413],[110.858,-7.643],[110.8562,-7.6432],[110.8598,-7.6443],[110.861,-7.6477],[110.8643,-7.6478],[110.8715,-7.6524],[110.8681,-7.6584],[110.8667,-7.6581],[110.8674,-7.6602],[110.8652,-7.661],[110.8643,-7.6636],[110.8687,-7.6644],[110.8699,-7.6665],[110.8725,-7.6642],[110.8729,-7.6676],[110.8712,-7.6679],[110.8733,-7.6697],[110.8735,-7.6724],[110.8787,-7.6759],[110.8821,-7.6762],[110.8836,-7.6783],[110.8844,-7.6766],[110.8865,-7.6777],[110.8886,-7.6738],[110.8924,-7.675],[110.8942,-7.6726],[110.904,-7.6761],[110.9075,-7.6751],[110.9089,-7.673],[110.9146,-7.6766],[110.9177,-7.674],[110.918,-7.6761],[110.92,-7.6768],[110.9229,-7.6724],[110.9236,-7.6764],[110.9249,-7.6757],[110.9256,-7.6774],[110.9294,-7.6782],[110.9339,-7.6816],[110.9389,-7.6817],[110.9399,-7.6838],[110.947,-7.6809],[110.9492,-7.6832],[110.9537,-7.6832],[110.9493,-7.6953],[110.9478,-7.7086],[110.9452,-7.7125],[110.9441,-7.72],[110.9346,-7.7199],[110.9323,-7.7168],[110.9285,-7.7155],[110.9215,-7.7166],[110.9229,-7.7175]]]]}},{"type":"Feature","properties":{"id":"BULU","nama":"Bulu","luas_km2":43.86},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.8566,-7.7871],[110.8601,-7.7962],[110.8558,-7.8014],[110.8574,-7.81],[110.8547,-7.8134],[110.8497,-7.8152],[110.8455,-7.8128],[110.8408,-7.8054],[110.8417,-7.8004],[110.8407,-7.7996],[110.8397,-7.8013],[110.8377,-7.7975],[110.833,-7.7954],[110.8271,-7.7973],[110.8258,-7.7946],[110.8147,-7.7941],[110.8097,-7.791],[110.8013,-7.7922],[110.8019,-7.7897],[110.7946,-7.7853],[110.7906,-7.7815],[110.7908,-7.7801],[110.7891,-7.7803],[110.7886,-7.7765],[110.7903,-7.7761],[110.7931,-7.7703],[110.7916,-7.7688],[110.7926,-7.7659],[110.8081,-7.7756],[110.8068,-7.7659],[110.8079,-7.7591],[110.8035,-7.7581],[110.8029,-7.7608],[110.7986,-7.7577],[110.8001,-7.7543],[110.8018,-7.7542],[110.7995,-7.7511],[110.8007,-7.7463],[110.7991,-7.743],[110.7998,-7.7403],[110.7981,-7.7398],[110.801,-7.7375],[110.799,-7.7338],[110.8015,-7.731],[110.8012,-7.7291],[110.806,-7.7306],[110.8064,-7.7278],[110.8224,-7.7323],[110.8242,-7.7278],[110.8309,-7.7263],[110.8313,-7.7306],[110.8279,-7.7346],[110.8311,-7.7348],[110.833,-7.7332],[110.8375,-7.7423],[110.8423,-7.7403],[110.8438,-7.741],[110.8445,-7.7449],[110.8463,-7.7444],[110.8474,-7.7418],[110.8509,-7.7429],[110.8486,-7.752],[110.8497,-7.7548],[110.853,-7.7549],[110.8541,-7.7479],[110.8604,-7.747],[110.8638,-7.7529],[110.8638,-7.7562],[110.8602,-7.7592],[110.8627,-7.7652],[110.8598,-7.7662],[110.8579,-7.7708],[110.8568,-7.776],[110.8582,-7.7802],[110.8547,-7.7847],[110.8566,-7.7871]]]]}},{"type":"Feature","properties":{"id":"GATAK","nama":"Gatak","luas_km2":19.47},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.7453,-7.6151],[110.7458,-7.6113],[110.7423,-7.6099],[110.7471,-7.6039],[110.7436,-7.599],[110.7418,-7.6002],[110.7394,-7.5979],[110.732,-7.5999],[110.7292,-7.5962],[110.7258,-7.5971],[110.7206,-7.5949],[110.7177,-7.5974],[110.7027,-7.5935],[110.7128,-7.5848],[110.7154,-7.5786],[110.7135,-7.5768],[110.7151,-7.5755],[110.7161,-7.577],[110.7211,-7.5679],[110.7221,-7.5692],[110.7262,-7.5687],[110.7291,-7.5665],[110.7352,-7.5684],[110.7331,-7.5785],[110.7394,-7.5807],[110.7461,-7.5761],[110.7472,-7.5705],[110.7542,-7.5715],[110.7561,-7.5705],[110.7599,-7.5729],[110.768,-7.5728],[110.7631,-7.5763],[110.766,-7.5769],[110.7656,-7.5797],[110.7695,-7.5805],[110.7684,-7.585],[110.7597,-7.5823],[110.763,-7.5847],[110.7624,-7.5859],[110.7558,-7.5814],[110.7501,-7.5855],[110.7662,-7.5916],[110.765,-7.5934],[110.7661,-7.5936],[110.7666,-7.6007],[110.7634,-7.6034],[110.7654,-7.6054],[110.7649,-7.6104],[110.7615,-7.613],[110.7604,-7.6192],[110.7621,-7.6199],[110.7606,-7.6197],[110.7579,-7.6173],[110.7566,-7.6189],[110.7505,-7.616],[110.7465,-7.6177],[110.7453,-7.6151]]]]}},{"type":"Feature","properties":{"id":"GROGOL","nama":"Grogol","luas_km2":30.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.85,-7.641],[110.8472,-7.6422],[110.8435,-7.6509],[110.8363,-7.6479],[110.8351,-7.6454],[110.8344,-7.6472],[110.8309,-7.6457],[110.8275,-7.6348],[110.8199,-7.6326],[110.8183,-7.6357],[110.8201,-7.6393],[110.8177,-7.6419],[110.8178,-7.6453],[110.8156,-7.6446],[110.8149,-7.6477],[110.7988,-7.6414],[110.7956,-7.6434],[110.7913,-7.6422],[110.7924,-7.6395],[110.7991,-7.6361],[110.8009,-7.6325],[110.7988,-7.6323],[110.7931,-7.627],[110.7938,-7.625],[110.7912,-7.6225],[110.7947,-7.6209],[110.7961,-7.6171],[110.7989,-7.6176],[110.8009,-7.6128],[110.8026,-7.6122],[110.7994,-7.6109],[110.8001,-7.6091],[110.7912,-7.606],[110.7951,-7.6046],[110.7927,-7.6037],[110.7945,-7.5997],[110.7877,-7.5956],[110.7855,-7.5927],[110.7859,-7.5897],[110.7838,-7.5894],[110.7839,-7.5861],[110.7849,-7.5868],[110.7847,-7.5855],[110.7906,-7.5835],[110.7869,-7.5755],[110.79,-7.5731],[110.7925,-7.5735],[110.7929,-7.5712],[110.7934,-7.5722],[110.802,-7.5716],[110.8047,-7.5738],[110.8066,-7.5796],[110.8093,-7.581],[110.8097,-7.5831],[110.8177,-7.5889],[110.8168,-7.5918],[110.8188,-7.5947],[110.8237,-7.5951],[110.8279,-7.5928],[110.8329,-7.5949],[110.8369,-7.5906],[110.84,-7.5903],[110.8325,-7.5976],[110.8343,-7.6026],[110.8327,-7.6059],[110.8332,-7.6105],[110.831,-7.6128],[110.8319,-7.6166],[110.8302,-7.6204],[110.8313,-7.6231],[110.8301,-7.6269],[110.8325,-7.628],[110.8353,-7.6327],[110.8374,-7.6276],[110.8392,-7.6288],[110.8378,-7.6319],[110.8398,-7.6307],[110.8417,-7.6322],[110.843,-7.6306],[110.8446,-7.6363],[110.847,-7.6345],[110.8447,-7.6315],[110.8479,-7.6333],[110.8482,-7.6306],[110.8518,-7.6296],[110.8515,-7.6349],[110.8475,-7.6356],[110.8521,-7.638],[110.85,-7.639],[110.8512,-7.6404],[110.85,-7.641]]]]}},{"type":"Feature","properties":{"id":"KARTASURA","nama":"Kartasura","luas_km2":19.23},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.747,-7.5717],[110.7461,-7.5761],[110.7394,-7.5807],[110.7331,-7.5785],[110.7352,-7.5684],[110.7291,-7.5665],[110.7262,-7.5687],[110.7221,-7.5692],[110.7211,-7.5679],[110.7161,-7.577],[110.7152,-7.5755],[110.7144,-7.5768],[110.7124,-7.5759],[110.7148,-7.5739],[110.7157,-7.5754],[110.7215,-7.5659],[110.7202,-7.5652],[110.7204,-7.562],[110.7188,-7.5615],[110.7195,-7.5596],[110.7217,-7.5596],[110.7264,-7.5538],[110.7218,-7.5502],[110.7116,-7.5479],[110.7134,-7.5416],[110.7168,-7.5428],[110.7255,-7.538],[110.7309,-7.5392],[110.7377,-7.5383],[110.7374,-7.5395],[110.7485,-7.5417],[110.7486,-7.5441],[110.7551,-7.5461],[110.7589,-7.5499],[110.7598,-7.5474],[110.7618,-7.5471],[110.7623,-7.5434],[110.7639,-7.5438],[110.7629,-7.5419],[110.771,-7.5452],[110.7691,-7.5514],[110.7786,-7.5543],[110.7782,-7.5605],[110.7841,-7.5643],[110.7824,-7.5759],[110.7737,-7.5715],[110.7727,-7.5694],[110.7648,-7.5731],[110.7576,-7.5725],[110.756,-7.5705],[110.7542,-7.5715],[110.7472,-7.5705],[110.747,-7.5717]]]]}},{"type":"Feature","properties":{"id":"MOJOLABAN","nama":"Mojolaban","luas_km2":35.54},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.833,-7.6108],[110.8327,-7.6059],[110.8343,-7.6026],[110.8325,-7.5976],[110.8406,-7.5895],[110.8411,-7.5821],[110.8433,-7.5777],[110.846,-7.5765],[110.8479,-7.5726],[110.8543,-7.5748],[110.8543,-7.5703],[110.8597,-7.57],[110.861,-7.5671],[110.8677,-7.5683],[110.8684,-7.5667],[110.9123,-7.5842],[110.9046,-7.6142],[110.8961,-7.6146],[110.881,-7.6108],[110.8791,-7.6162],[110.8802,-7.6165],[110.8797,-7.6184],[110.8854,-7.6207],[110.8838,-7.6249],[110.8808,-7.6238],[110.8787,-7.6262],[110.8786,-7.6235],[110.8703,-7.624],[110.8704,-7.6218],[110.8555,-7.6207],[110.8568,-7.6148],[110.8549,-7.6144],[110.8564,-7.6081],[110.8523,-7.6077],[110.8496,-7.6139],[110.8517,-7.6166],[110.8489,-7.6158],[110.8479,-7.6187],[110.8455,-7.6192],[110.8437,-7.6181],[110.8449,-7.6142],[110.8437,-7.6138],[110.838,-7.6152],[110.834,-7.6139],[110.8341,-7.6178],[110.8318,-7.6172],[110.831,-7.6128],[110.833,-7.6108]]]]}},{"type":"Feature","properties":{"id":"NGUTER","nama":"Nguter","luas_km2":54.88},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.9408,-7.7545],[110.9406,-7.768],[110.9361,-7.7803],[110.9344,-7.7767],[110.9317,-7.7771],[110.9293,-7.7709],[110.9235,-7.7705],[110.9184,-7.7652],[110.9165,-7.7606],[110.9124,-7.759],[110.9104,-7.7557],[110.906,-7.7555],[110.904,-7.7527],[110.8946,-7.7506],[110.8875,-7.7519],[110.8835,-7.7551],[110.883,-7.7498],[110.8772,-7.7463],[110.8763,-7.7473],[110.8782,-7.7518],[110.8723,-7.7497],[110.8655,-7.7541],[110.8604,-7.747],[110.8562,-7.7467],[110.8535,-7.7484],[110.853,-7.7549],[110.8504,-7.7553],[110.8486,-7.752],[110.8509,-7.7429],[110.8474,-7.7418],[110.8463,-7.7444],[110.8445,-7.7449],[110.8438,-7.741],[110.8423,-7.7403],[110.8375,-7.7423],[110.833,-7.7332],[110.8311,-7.7348],[110.8279,-7.7346],[110.8313,-7.7306],[110.8317,-7.7268],[110.8242,-7.7278],[110.8255,-7.7221],[110.8171,-7.7181],[110.8164,-7.716],[110.8189,-7.7162],[110.8191,-7.7142],[110.8147,-7.7129],[110.8219,-7.7047],[110.8263,-7.7099],[110.8306,-7.711],[110.833,-7.7081],[110.8361,-7.7092],[110.8407,-7.7082],[110.8427,-7.7108],[110.854,-7.7076],[110.8639,-7.708],[110.8669,-7.7063],[110.8691,-7.707],[110.8688,-7.7109],[110.8801,-7.7129],[110.9012,-7.7117],[110.9021,-7.7168],[110.91,-7.7185],[110.9085,-7.7256],[110.9135,-7.7223],[110.9193,-7.7229],[110.9191,-7.7206],[110.923,-7.7181],[110.9215,-7.7166],[110.9244,-7.7152],[110.9319,-7.7166],[110.9346,-7.7199],[110.9441,-7.72],[110.9399,-7.7466],[110.9408,-7.7545]]]]}},{"type":"Feature","properties":{"id":"POLOKARTO","nama":"Polokarto","luas_km2":62.18},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.9597,-7.6841],[110.9582,-7.684],[110.9582,-7.6827],[110.9576,-7.6844],[110.9557,-7.6829],[110.9548,-7.6841],[110.9492,-7.6832],[110.947,-7.6809],[110.9403,-7.6839],[110.9389,-7.6817],[110.9339,-7.6816],[110.9294,-7.6782],[110.9256,-7.6774],[110.9249,-7.6757],[110.9236,-7.6764],[110.923,-7.6724],[110.92,-7.6768],[110.918,-7.6761],[110.9177,-7.674],[110.9148,-7.6766],[110.9117,-7.6759],[110.9105,-7.673],[110.9042,-7.6761],[110.8942,-7.6726],[110.8924,-7.675],[110.8886,-7.6738],[110.8865,-7.6777],[110.8844,-7.6766],[110.8839,-7.6782],[110.8821,-7.6762],[110.876,-7.6747],[110.8713,-7.6682],[110.8729,-7.6676],[110.8725,-7.6642],[110.8699,-7.6665],[110.8687,-7.6644],[110.8643,-7.6636],[110.8714,-7.6523],[110.8691,-7.6521],[110.8643,-7.6478],[110.861,-7.6477],[110.8598,-7.6443],[110.8564,-7.6435],[110.8581,-7.6428],[110.8568,-7.6411],[110.8538,-7.6415],[110.8535,-7.6393],[110.8498,-7.6398],[110.8521,-7.638],[110.8475,-7.6356],[110.8515,-7.6349],[110.8518,-7.6296],[110.8482,-7.6306],[110.8479,-7.6333],[110.8447,-7.6315],[110.847,-7.6345],[110.8449,-7.6363],[110.8434,-7.6349],[110.843,-7.6306],[110.8417,-7.6322],[110.8398,-7.6307],[110.8375,-7.6317],[110.8392,-7.6291],[110.8384,-7.6277],[110.8371,-7.6278],[110.8353,-7.6327],[110.8325,-7.628],[110.8301,-7.6269],[110.8305,-7.6198],[110.8318,-7.6172],[110.8341,-7.6178],[110.834,-7.6139],[110.838,-7.6152],[110.8449,-7.6142],[110.8437,-7.6181],[110.8479,-7.6187],[110.8489,-7.6158],[110.8517,-7.6166],[110.8496,-7.6139],[110.8523,-7.6077],[110.8564,-7.6081],[110.8549,-7.6144],[110.8568,-7.6148],[110.8555,-7.6207],[110.8704,-7.6218],[110.8703,-7.624],[110.8786,-7.6235],[110.8787,-7.6262],[110.8808,-7.6238],[110.8843,-7.6246],[110.8854,-7.6207],[110.8797,-7.6184],[110.881,-7.6108],[110.8988,-7.6149],[110.9163,-7.6126],[110.9364,-7.6175],[110.9467,-7.6183],[110.9454,-7.6196],[110.9479,-7.6236],[110.9474,-7.6293],[110.9447,-7.6364],[110.9423,-7.6376],[110.9446,-7.641],[110.9465,-7.6532],[110.9483,-7.6553],[110.9469,-7.6592],[110.9477,-7.6699],[110.9532,-7.6809],[110.9584,-7.6815],[110.9597,-7.6841]]]]}},{"type":"Feature","properties":{"id":"SUKOHARJO","nama":"Sukoharjo","luas_km2":44.58},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.8235,-7.7056],[110.8219,-7.7047],[110.8126,-7.7158],[110.8065,-7.7162],[110.8006,-7.7086],[110.802,-7.7071],[110.8053,-7.7079],[110.8078,-7.7028],[110.8046,-7.7038],[110.8021,-7.7025],[110.8003,-7.7003],[110.8011,-7.6965],[110.7977,-7.6945],[110.7956,-7.6961],[110.7975,-7.7003],[110.7942,-7.7027],[110.7895,-7.6997],[110.7948,-7.6934],[110.7956,-7.682],[110.7935,-7.6819],[110.7896,-7.6918],[110.7842,-7.6943],[110.7813,-7.6879],[110.7837,-7.6843],[110.7885,-7.684],[110.7901,-7.6823],[110.7862,-7.6799],[110.7817,-7.6804],[110.7816,-7.6788],[110.7773,-7.6759],[110.7778,-7.6733],[110.7788,-7.6746],[110.7805,-7.6731],[110.7781,-7.6717],[110.7792,-7.667],[110.7778,-7.6648],[110.7811,-7.6621],[110.7856,-7.6612],[110.7901,-7.6631],[110.7902,-7.6592],[110.7863,-7.6575],[110.7866,-7.6559],[110.7901,-7.6556],[110.7929,-7.6576],[110.7943,-7.6566],[110.7918,-7.6516],[110.7939,-7.6509],[110.7941,-7.649],[110.7914,-7.6475],[110.7998,-7.6427],[110.8149,-7.6477],[110.8156,-7.6446],[110.8178,-7.6453],[110.8177,-7.6419],[110.8201,-7.6393],[110.8183,-7.6357],[110.8199,-7.6326],[110.8275,-7.6348],[110.8311,-7.6444],[110.8311,-7.6514],[110.8338,-7.6556],[110.8286,-7.6658],[110.834,-7.6677],[110.8334,-7.671],[110.8384,-7.6713],[110.8372,-7.6737],[110.8394,-7.6728],[110.842,-7.6766],[110.8575,-7.6839],[110.8559,-7.6894],[110.8576,-7.694],[110.8566,-7.6966],[110.8606,-7.6974],[110.86,-7.6985],[110.8634,-7.7008],[110.8677,-7.6999],[110.8693,-7.6972],[110.8706,-7.6975],[110.8701,-7.6999],[110.8758,-7.701],[110.8713,-7.7034],[110.8689,-7.7071],[110.854,-7.7076],[110.8427,-7.7108],[110.8405,-7.7081],[110.8361,-7.7092],[110.833,-7.7081],[110.8308,-7.7109],[110.8271,-7.7102],[110.8235,-7.7056]]]]}},{"type":"Feature","properties":{"id":"TAWANGSARI","nama":"Tawangsari","luas_km2":39.98},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.8069,-7.7634],[110.8081,-7.7756],[110.7926,-7.7659],[110.7917,-7.7683],[110.7863,-7.7658],[110.7864,-7.763],[110.7778,-7.7574],[110.7667,-7.7559],[110.7656,-7.7533],[110.7486,-7.7504],[110.7489,-7.745],[110.7514,-7.7441],[110.7501,-7.743],[110.7511,-7.7404],[110.7549,-7.7388],[110.7588,-7.7343],[110.7576,-7.7322],[110.7593,-7.7325],[110.7597,-7.7276],[110.7619,-7.7272],[110.766,-7.7205],[110.7636,-7.7198],[110.7647,-7.7166],[110.7666,-7.7153],[110.7671,-7.7168],[110.7684,-7.7156],[110.7703,-7.7169],[110.7693,-7.7129],[110.7722,-7.713],[110.7693,-7.7103],[110.768,-7.7048],[110.7692,-7.7026],[110.7674,-7.7008],[110.7692,-7.7008],[110.7698,-7.6987],[110.7684,-7.6974],[110.7739,-7.6942],[110.774,-7.6927],[110.7672,-7.6894],[110.7676,-7.6878],[110.7701,-7.6886],[110.7689,-7.6835],[110.7717,-7.684],[110.7768,-7.6817],[110.776,-7.6787],[110.7814,-7.6812],[110.7862,-7.6799],[110.7901,-7.6823],[110.7885,-7.684],[110.7837,-7.6843],[110.7813,-7.6879],[110.7842,-7.6943],[110.7896,-7.6918],[110.7935,-7.6819],[110.7956,-7.682],[110.7948,-7.6934],[110.7895,-7.6997],[110.7933,-7.703],[110.7975,-7.7003],[110.7957,-7.6966],[110.7964,-7.6948],[110.8005,-7.6959],[110.8003,-7.7003],[110.8021,-7.7025],[110.8046,-7.7038],[110.808,-7.7031],[110.8053,-7.7079],[110.802,-7.7071],[110.8006,-7.7086],[110.8057,-7.7157],[110.8095,-7.7167],[110.8151,-7.7131],[110.818,-7.7132],[110.8193,-7.7158],[110.8164,-7.716],[110.8166,-7.7176],[110.8258,-7.7226],[110.8224,-7.7323],[110.8064,-7.7278],[110.806,-7.7306],[110.8012,-7.7291],[110.8015,-7.731],[110.7992,-7.7328],[110.801,-7.7375],[110.7981,-7.7398],[110.7998,-7.7403],[110.7991,-7.743],[110.8007,-7.7463],[110.7995,-7.7511],[110.8018,-7.7542],[110.8001,-7.7543],[110.7987,-7.7583],[110.8029,-7.7608],[110.8035,-7.7581],[110.8075,-7.7588],[110.8069,-7.7634]]]]}},{"type":"Feature","properties":{"id":"WERU","nama":"Weru","luas_km2":41.98},"geometry":{"type":"MultiPolygon","coordinates":[[[[110.7644,-7.8104],[110.7653,-7.8134],[110.7627,-7.8157],[110.7641,-7.8191],[110.7632,-7.8244],[110.7564,-7.8273],[110.7517,-7.8239],[110.7515,-7.8198],[110.7454,-7.8184],[110.7426,-7.8129],[110.7423,-7.8067],[110.7328,-7.8012],[110.7286,-7.8005],[110.7286,-7.7978],[110.7239,-7.7944],[110.7164,-7.7915],[110.7118,-7.7918],[110.7124,-7.7901],[110.715,-7.7898],[110.7191,-7.7835],[110.7211,-7.7834],[110.7221,-7.7772],[110.725,-7.7772],[110.7269,-7.7704],[110.7288,-7.7709],[110.7296,-7.7689],[110.7285,-7.7671],[110.7302,-7.7625],[110.7349,-7.7626],[110.7373,-7.7602],[110.7422,-7.7611],[110.7431,-7.758],[110.7397,-7.7574],[110.7431,-7.7565],[110.7416,-7.7552],[110.7489,-7.745],[110.7486,-7.7504],[110.7656,-7.7533],[110.7667,-7.7559],[110.7763,-7.7568],[110.7861,-7.7627],[110.7863,-7.7658],[110.7902,-7.7671],[110.7931,-7.7703],[110.7903,-7.7761],[110.7886,-7.7765],[110.7891,-7.7803],[110.7908,-7.7801],[110.7906,-7.7815],[110.7946,-7.7853],[110.8019,-7.7897],[110.8013,-7.7949],[110.7989,-7.7943],[110.7962,-7.7961],[110.7934,-7.7947],[110.7936,-7.7963],[110.7874,-7.7978],[110.7835,-7.8024],[110.7828,-7.81],[110.7859,-7.8137],[110.7853,-7.8169],[110.7798,-7.8139],[110.7781,-7.8154],[110.7754,-7.8138],[110.7751,-7.811],[110.7722,-7.8085],[110.7644,-7.8104]]]]}}]};
+    const SUKOHARJO_PANEL = {"WERU":{"nama":"Weru","luas_km2":41.98,"centroid":[-7.7852,110.75847],"tahun":{"2023":{"kasus":25,"kasus_l":14,"kasus_p":11,"meninggal":1,"cfr":4.0,"ir":43.15,"penduduk":57934,"kepadatan":1380.0,"hujan_total":1278.0,"hujan_puncak":475.0,"bulan_puncak":2,"hujan_bulanan":[185.0,475.0,190.0,135.0,78.0,0.0,0.0,0.0,0.0,18.0,80.0,117.0],"hujan_rerata":106.5},"2024":{"kasus":102,"kasus_l":53,"kasus_p":49,"meninggal":0,"cfr":0.0,"ir":176.14,"penduduk":57910,"kepadatan":1379.5,"hujan_total":2038.0,"hujan_puncak":412.0,"bulan_puncak":1,"hujan_bulanan":[412.0,200.0,341.0,224.0,3.0,35.0,24.0,13.0,107.0,48.0,282.0,349.0],"hujan_rerata":169.8},"2025":{"kasus":6,"kasus_l":2,"kasus_p":4,"meninggal":0,"cfr":0.0,"ir":10.37,"penduduk":57856,"kepadatan":1378.2,"hujan_total":1917.0,"hujan_puncak":308.0,"bulan_puncak":1,"hujan_bulanan":[308.0,243.0,248.0,88.0,301.0,117.0,0.0,40.0,61.0,198.0,283.0,30.0],"hujan_rerata":159.8}},"heat_points":[[-7.7852,110.75847,1.0],[-7.79438,110.72982,0.82],[-7.77792,110.72982,0.82],[-7.81084,110.74784,0.83],[-7.79438,110.74784,0.92],[-7.77792,110.74784,0.92],[-7.76146,110.74784,0.84],[-7.79438,110.76586,0.93],[-7.77792,110.76586,0.94],[-7.76146,110.76586,0.85],[-7.79438,110.78388,0.84],[-7.77792,110.78388,0.84],[-7.76146,110.78388,0.79]]},"BULU":{"nama":"Bulu","luas_km2":43.86,"centroid":[-7.76791,110.8289],"tahun":{"2023":{"kasus":3,"kasus_l":1,"kasus_p":2,"meninggal":0,"cfr":0.0,"ir":8.04,"penduduk":37322,"kepadatan":850.9,"hujan_total":1289.0,"hujan_puncak":378.0,"bulan_puncak":2,"hujan_bulanan":[251.0,378.0,115.0,103.0,89.0,0.0,16.0,0.0,0.0,40.0,165.0,132.0],"hujan_rerata":107.4},"2024":{"kasus":17,"kasus_l":11,"kasus_p":6,"meninggal":3,"cfr":17.65,"ir":45.72,"penduduk":37179,"kepadatan":847.7,"hujan_total":1874.0,"hujan_puncak":420.0,"bulan_puncak":1,"hujan_bulanan":[420.0,274.0,274.0,100.0,3.0,15.0,0.0,0.0,61.0,36.0,294.0,397.0],"hujan_rerata":156.2},"2025":{"kasus":14,"kasus_l":9,"kasus_p":5,"meninggal":0,"cfr":0.0,"ir":37.78,"penduduk":37061,"kepadatan":845.0,"hujan_total":1970.0,"hujan_puncak":356.0,"bulan_puncak":5,"hujan_bulanan":[270.0,236.0,230.0,103.0,356.0,94.0,3.0,34.0,61.0,222.0,237.0,124.0],"hujan_rerata":164.2}},"heat_points":[[-7.76791,110.8289,1.0],[-7.77964,110.80364,0.83],[-7.74408,110.80364,0.79],[-7.77964,110.81868,0.91],[-7.76186,110.81868,0.93],[-7.74408,110.81868,0.84],[-7.77964,110.83372,0.92],[-7.76186,110.83372,0.95],[-7.74408,110.83372,0.85],[-7.79742,110.84876,0.79],[-7.77964,110.84876,0.86],[-7.76186,110.84876,0.88],[-7.74408,110.84876,0.81]]},"TAWANGSARI":{"nama":"Tawangsari","luas_km2":39.98,"centroid":[-7.72778,110.78525],"tahun":{"2023":{"kasus":15,"kasus_l":8,"kasus_p":7,"meninggal":0,"cfr":0.0,"ir":26.37,"penduduk":56891,"kepadatan":1423.0,"hujan_total":979.0,"hujan_puncak":370.0,"bulan_puncak":2,"hujan_bulanan":[185.0,370.0,141.0,132.0,137.0,0.0,0.0,0.0,0.0,0.0,14.0,0.0],"hujan_rerata":81.6},"2024":{"kasus":74,"kasus_l":29,"kasus_p":45,"meninggal":1,"cfr":1.35,"ir":129.84,"penduduk":56995,"kepadatan":1425.6,"hujan_total":1961.0,"hujan_puncak":434.0,"bulan_puncak":12,"hujan_bulanan":[394.0,231.0,109.0,133.0,9.0,73.0,28.0,0.0,171.0,21.0,358.0,434.0],"hujan_rerata":163.4},"2025":{"kasus":20,"kasus_l":11,"kasus_p":9,"meninggal":0,"cfr":0.0,"ir":35.12,"penduduk":56950,"kepadatan":1424.5,"hujan_total":2070.0,"hujan_puncak":299.0,"bulan_puncak":5,"hujan_bulanan":[282.0,242.0,273.0,177.0,299.0,113.0,0.0,47.0,84.0,245.0,235.0,73.0],"hujan_rerata":172.5}},"heat_points":[[-7.72778,110.78525,1.0],[-7.73684,110.76404,0.86],[-7.75622,110.77948,0.83],[-7.73684,110.77948,0.94],[-7.71746,110.77948,0.93],[-7.69808,110.77948,0.82],[-7.75622,110.79492,0.82],[-7.73684,110.79492,0.92],[-7.71746,110.79492,0.92],[-7.71746,110.81036,0.84]]},"SUKOHARJO":{"nama":"Sukoharjo","luas_km2":44.58,"centroid":[-7.67958,110.81871],"tahun":{"2023":{"kasus":37,"kasus_l":19,"kasus_p":18,"meninggal":0,"cfr":0.0,"ir":37.27,"penduduk":99271,"kepadatan":2226.8,"hujan_total":1151.0,"hujan_puncak":408.0,"bulan_puncak":2,"hujan_bulanan":[180.0,408.0,221.0,104.0,54.0,0.0,3.0,0.0,0.0,27.0,100.0,54.0],"hujan_rerata":95.9},"2024":{"kasus":99,"kasus_l":50,"kasus_p":49,"meninggal":1,"cfr":1.01,"ir":98.82,"penduduk":100179,"kepadatan":2247.2,"hujan_total":2242.0,"hujan_puncak":498.0,"bulan_puncak":12,"hujan_bulanan":[439.0,283.0,263.0,112.0,79.0,107.0,5.0,6.0,111.0,45.0,294.0,498.0],"hujan_rerata":186.8},"2025":{"kasus":124,"kasus_l":61,"kasus_p":63,"meninggal":1,"cfr":0.81,"ir":123.32,"penduduk":100555,"kepadatan":2255.6,"hujan_total":2312.0,"hujan_puncak":347.0,"bulan_puncak":2,"hujan_bulanan":[289.0,347.0,315.0,111.0,260.0,55.0,0.0,88.0,197.0,329.0,185.0,136.0],"hujan_rerata":192.7}},"heat_points":[[-7.67958,110.81871,1.0],[-7.69948,110.797,0.82],[-7.68276,110.797,0.87],[-7.66604,110.797,0.85],[-7.64932,110.797,0.78],[-7.69948,110.8167,0.88],[-7.68276,110.8167,0.98],[-7.66604,110.8167,0.92],[-7.64932,110.8167,0.82],[-7.69948,110.8364,0.84],[-7.68276,110.8364,0.89],[-7.69948,110.8561,0.75]]},"NGUTER":{"nama":"Nguter","luas_km2":54.88,"centroid":[-7.73409,110.88768],"tahun":{"2023":{"kasus":14,"kasus_l":7,"kasus_p":7,"meninggal":0,"cfr":0.0,"ir":25.08,"penduduk":55815,"kepadatan":1017.0,"hujan_total":1481.0,"hujan_puncak":467.0,"bulan_puncak":2,"hujan_bulanan":[221.0,467.0,243.0,119.0,67.0,9.0,0.0,0.0,0.0,9.0,228.0,118.0],"hujan_rerata":123.4},"2024":{"kasus":22,"kasus_l":13,"kasus_p":9,"meninggal":1,"cfr":4.55,"ir":39.28,"penduduk":56015,"kepadatan":1020.7,"hujan_total":1944.2,"hujan_puncak":417.0,"bulan_puncak":12,"hujan_bulanan":[410.0,239.0,249.0,124.0,59.0,23.0,8.0,8.0,68.6,43.6,295.0,417.0],"hujan_rerata":162.0},"2025":{"kasus":7,"kasus_l":1,"kasus_p":6,"meninggal":0,"cfr":0.0,"ir":12.5,"penduduk":56017,"kepadatan":1020.7,"hujan_total":2232.5,"hujan_puncak":382.0,"bulan_puncak":5,"hujan_bulanan":[218.0,323.5,252.5,137.0,382.0,37.0,0.0,147.0,90.5,210.0,269.0,166.0],"hujan_rerata":186.0}},"heat_points":[[-7.73409,110.88768,1.0],[-7.73494,110.84058,0.72],[-7.71982,110.84058,0.7],[-7.75006,110.86646,0.84],[-7.73494,110.86646,0.87],[-7.71982,110.86646,0.85],[-7.75006,110.89234,0.9],[-7.73494,110.89234,0.97],[-7.71982,110.89234,0.91],[-7.75006,110.91822,0.79],[-7.73494,110.91822,0.82]]},"BENDOSARI":{"nama":"Bendosari","luas_km2":52.99,"centroid":[-7.6868,110.89181],"tahun":{"2023":{"kasus":32,"kasus_l":15,"kasus_p":17,"meninggal":0,"cfr":0.0,"ir":49.39,"penduduk":64793,"kepadatan":1222.7,"hujan_total":1726.0,"hujan_puncak":523.0,"bulan_puncak":2,"hujan_bulanan":[171.0,523.0,393.0,126.0,105.0,7.0,7.0,0.0,0.0,28.0,213.0,153.0],"hujan_rerata":143.8},"2024":{"kasus":21,"kasus_l":7,"kasus_p":14,"meninggal":0,"cfr":0.0,"ir":32.22,"penduduk":65180,"kepadatan":1230.0,"hujan_total":2190.5,"hujan_puncak":506.0,"bulan_puncak":1,"hujan_bulanan":[506.0,294.0,186.0,124.0,85.0,69.0,0.0,0.0,181.0,37.5,227.0,481.0],"hujan_rerata":182.5},"2025":{"kasus":4,"kasus_l":2,"kasus_p":2,"meninggal":0,"cfr":0.0,"ir":6.12,"penduduk":65316,"kepadatan":1232.6,"hujan_total":2006.0,"hujan_puncak":296.0,"bulan_puncak":10,"hujan_bulanan":[274.0,212.0,148.0,110.0,252.0,112.0,0.0,168.0,79.0,296.0,211.0,144.0],"hujan_rerata":167.2}},"heat_points":[[-7.6868,110.89181,1.0],[-7.67382,110.85362,0.76],[-7.65656,110.85362,0.71],[-7.70834,110.87864,0.85],[-7.69108,110.87864,0.92],[-7.70834,110.90366,0.85],[-7.69108,110.90366,0.92],[-7.70834,110.92868,0.74],[-7.69108,110.92868,0.78]]},"POLOKARTO":{"nama":"Polokarto","luas_km2":62.18,"centroid":[-7.64403,110.90139],"tahun":{"2023":{"kasus":29,"kasus_l":15,"kasus_p":14,"meninggal":0,"cfr":0.0,"ir":33.01,"penduduk":87853,"kepadatan":1412.9,"hujan_total":1300.0,"hujan_puncak":530.0,"bulan_puncak":2,"hujan_bulanan":[169.0,530.0,232.0,30.0,53.0,2.0,2.0,0.0,0.0,6.0,152.0,124.0],"hujan_rerata":108.3},"2024":{"kasus":15,"kasus_l":8,"kasus_p":7,"meninggal":0,"cfr":0.0,"ir":16.91,"penduduk":88708,"kepadatan":1426.6,"hujan_total":2357.0,"hujan_puncak":532.0,"bulan_puncak":1,"hujan_bulanan":[532.0,310.0,321.0,176.0,27.0,27.0,16.0,0.0,251.0,58.0,248.0,391.0],"hujan_rerata":196.4},"2025":{"kasus":4,"kasus_l":1,"kasus_p":3,"meninggal":0,"cfr":0.0,"ir":4.49,"penduduk":89083,"kepadatan":1432.7,"hujan_total":2395.0,"hujan_puncak":363.0,"bulan_puncak":1,"hujan_bulanan":[363.0,308.0,274.0,149.0,277.0,68.0,0.0,98.0,195.0,199.0,199.0,265.0],"hujan_rerata":199.6}},"heat_points":[[-7.64403,110.90139,1.0],[-7.63838,110.85602,0.73],[-7.62304,110.85602,0.7],[-7.66906,110.88194,0.81],[-7.65372,110.88194,0.87],[-7.63838,110.88194,0.88],[-7.66906,110.90786,0.84],[-7.65372,110.90786,0.93],[-7.63838,110.90786,0.95],[-7.62304,110.90786,0.87],[-7.66906,110.93378,0.75],[-7.65372,110.93378,0.8],[-7.63838,110.93378,0.8],[-7.62304,110.93378,0.77]]},"MOJOLABAN":{"nama":"Mojolaban","luas_km2":35.54,"centroid":[-7.5957,110.87131],"tahun":{"2023":{"kasus":7,"kasus_l":3,"kasus_p":4,"meninggal":0,"cfr":0.0,"ir":7.54,"penduduk":92808,"kepadatan":2611.4,"hujan_total":2872.0,"hujan_puncak":881.0,"bulan_puncak":2,"hujan_bulanan":[359.0,881.0,373.0,469.0,274.0,275.0,1.0,0.0,0.0,20.0,110.0,110.0],"hujan_rerata":239.3},"2024":{"kasus":22,"kasus_l":12,"kasus_p":10,"meninggal":2,"cfr":9.09,"ir":23.59,"penduduk":93242,"kepadatan":2623.6,"hujan_total":3397.0,"hujan_puncak":907.0,"bulan_puncak":5,"hujan_bulanan":[695.0,310.0,401.0,121.0,907.0,434.0,0.0,0.0,51.0,50.0,214.0,214.0],"hujan_rerata":283.1},"2025":{"kasus":12,"kasus_l":4,"kasus_p":8,"meninggal":1,"cfr":8.33,"ir":12.85,"penduduk":93349,"kepadatan":2626.6,"hujan_total":2419.0,"hujan_puncak":386.0,"bulan_puncak":11,"hujan_bulanan":[320.0,252.0,280.0,175.0,344.0,24.0,10.0,108.0,61.0,175.0,386.0,284.0],"hujan_rerata":201.6}},"heat_points":[[-7.5957,110.87131,1.0],[-7.6143,110.84726,0.82],[-7.6024,110.84726,0.85],[-7.5905,110.84726,0.85],[-7.5786,110.84726,0.82],[-7.6143,110.86352,0.88],[-7.6024,110.86352,0.94],[-7.5905,110.86352,0.94],[-7.5786,110.86352,0.89],[-7.6024,110.87978,0.94],[-7.5905,110.87978,0.94],[-7.5786,110.87978,0.89],[-7.6143,110.89604,0.81],[-7.6024,110.89604,0.85],[-7.5905,110.89604,0.85],[-7.5786,110.89604,0.82]]},"GROGOL":{"nama":"Grogol","luas_km2":30.0,"centroid":[-7.61317,110.81354],"tahun":{"2023":{"kasus":18,"kasus_l":6,"kasus_p":12,"meninggal":0,"cfr":0.0,"ir":14.8,"penduduk":121584,"kepadatan":4052.8,"hujan_total":1520.0,"hujan_puncak":566.0,"bulan_puncak":2,"hujan_bulanan":[154.0,566.0,324.0,65.0,107.0,19.0,0.0,0.0,0.0,0.0,165.0,120.0],"hujan_rerata":126.7},"2024":{"kasus":50,"kasus_l":30,"kasus_p":20,"meninggal":0,"cfr":0.0,"ir":41.03,"penduduk":121870,"kepadatan":4062.3,"hujan_total":2064.0,"hujan_puncak":411.0,"bulan_puncak":2,"hujan_bulanan":[356.0,411.0,248.0,161.0,65.0,82.0,0.0,0.0,136.0,16.0,198.0,391.0],"hujan_rerata":172.0},"2025":{"kasus":50,"kasus_l":26,"kasus_p":24,"meninggal":2,"cfr":4.0,"ir":40.97,"penduduk":122046,"kepadatan":4068.2,"hujan_total":2402.0,"hujan_puncak":474.0,"bulan_puncak":1,"hujan_bulanan":[474.0,192.0,219.0,224.0,353.0,57.0,14.0,107.0,95.0,207.0,241.0,219.0],"hujan_rerata":200.2}},"heat_points":[[-7.61317,110.81354,1.0],[-7.61902,110.79746,0.9],[-7.60308,110.79746,0.89],[-7.58714,110.79746,0.82],[-7.63496,110.81112,0.87],[-7.61902,110.81112,0.96],[-7.60308,110.81112,0.94],[-7.58714,110.81112,0.84],[-7.61902,110.82478,0.92],[-7.60308,110.82478,0.91],[-7.63496,110.83844,0.8]]},"BAKI":{"nama":"Baki","luas_km2":21.97,"centroid":[-7.60794,110.77864],"tahun":{"2023":{"kasus":11,"kasus_l":6,"kasus_p":5,"meninggal":0,"cfr":0.0,"ir":15.25,"penduduk":72147,"kepadatan":3283.9,"hujan_total":1265.0,"hujan_puncak":470.0,"bulan_puncak":2,"hujan_bulanan":[144.0,470.0,255.0,76.0,105.0,0.0,0.0,0.0,0.0,12.0,94.0,109.0],"hujan_rerata":105.4},"2024":{"kasus":11,"kasus_l":5,"kasus_p":6,"meninggal":0,"cfr":0.0,"ir":15.14,"penduduk":72678,"kepadatan":3308.1,"hujan_total":2476.0,"hujan_puncak":437.0,"bulan_puncak":1,"hujan_bulanan":[437.0,364.0,334.0,203.0,58.0,58.0,0.0,33.0,202.0,89.0,323.0,375.0],"hujan_rerata":206.3},"2025":{"kasus":4,"kasus_l":3,"kasus_p":1,"meninggal":1,"cfr":25.0,"ir":5.46,"penduduk":73197,"kepadatan":3331.7,"hujan_total":2041.0,"hujan_puncak":388.0,"bulan_puncak":5,"hujan_bulanan":[245.0,198.0,161.0,244.0,388.0,49.0,0.0,28.0,64.0,171.0,208.0,285.0],"hujan_rerata":170.1}},"heat_points":[[-7.60794,110.77864,1.0],[-7.62764,110.7711,0.87],[-7.61308,110.7711,0.95],[-7.59852,110.7711,0.93],[-7.58396,110.7711,0.85],[-7.62764,110.7816,0.88],[-7.61308,110.7816,0.96],[-7.59852,110.7816,0.94],[-7.58396,110.7816,0.86],[-7.62764,110.7921,0.86],[-7.61308,110.7921,0.91],[-7.59852,110.7921,0.9]]},"GATAK":{"nama":"Gatak","luas_km2":19.47,"centroid":[-7.59008,110.74134],"tahun":{"2023":{"kasus":13,"kasus_l":7,"kasus_p":6,"meninggal":0,"cfr":0.0,"ir":24.02,"penduduk":54120,"kepadatan":2779.7,"hujan_total":980.0,"hujan_puncak":374.0,"bulan_puncak":2,"hujan_bulanan":[185.0,374.0,162.0,57.0,74.0,0.0,0.0,0.0,0.0,0.0,33.0,95.0],"hujan_rerata":81.7},"2024":{"kasus":45,"kasus_l":25,"kasus_p":20,"meninggal":1,"cfr":2.22,"ir":82.52,"penduduk":54532,"kepadatan":2800.8,"hujan_total":1448.0,"hujan_puncak":292.0,"bulan_puncak":1,"hujan_bulanan":[292.0,0.0,162.0,185.0,52.0,52.0,0.0,0.0,143.0,42.0,250.0,270.0],"hujan_rerata":120.7},"2025":{"kasus":4,"kasus_l":3,"kasus_p":1,"meninggal":0,"cfr":0.0,"ir":7.28,"penduduk":54936,"kepadatan":2821.6,"hujan_total":1761.0,"hujan_puncak":323.0,"bulan_puncak":1,"hujan_bulanan":[323.0,186.0,126.0,140.0,304.0,30.0,8.0,112.0,91.0,81.0,241.0,119.0],"hujan_rerata":146.8}},"heat_points":[[-7.59008,110.74134,1.0],[-7.58786,110.71606,0.85],[-7.57718,110.71606,0.83],[-7.58786,110.72942,0.93],[-7.57718,110.72942,0.89],[-7.59854,110.74278,0.95],[-7.58786,110.74278,0.98],[-7.60922,110.75614,0.85],[-7.59854,110.75614,0.9],[-7.58786,110.75614,0.91],[-7.57718,110.75614,0.88]]},"KARTASURA":{"nama":"Kartasura","luas_km2":19.23,"centroid":[-7.55804,110.7476],"tahun":{"2023":{"kasus":29,"kasus_l":16,"kasus_p":13,"meninggal":0,"cfr":0.0,"ir":26.08,"penduduk":111207,"kepadatan":5783.0,"hujan_total":1983.0,"hujan_puncak":548.0,"bulan_puncak":2,"hujan_bulanan":[403.0,548.0,460.0,178.0,189.0,0.0,0.0,0.0,0.0,61.0,76.0,68.0],"hujan_rerata":165.2},"2024":{"kasus":84,"kasus_l":46,"kasus_p":38,"meninggal":0,"cfr":0.0,"ir":75.01,"penduduk":111984,"kepadatan":5823.4,"hujan_total":2992.0,"hujan_puncak":644.0,"bulan_puncak":1,"hujan_bulanan":[644.0,404.0,237.0,390.0,166.0,49.0,6.0,0.0,189.0,54.0,368.0,485.0],"hujan_rerata":249.3},"2025":{"kasus":21,"kasus_l":7,"kasus_p":14,"meninggal":0,"cfr":0.0,"ir":18.71,"penduduk":112244,"kepadatan":5836.9,"hujan_total":2741.0,"hujan_puncak":627.0,"bulan_puncak":1,"hujan_bulanan":[627.0,297.0,329.0,161.0,305.0,41.0,0.0,86.0,53.0,164.0,367.0,311.0],"hujan_rerata":228.4}},"heat_points":[[-7.55804,110.7476,1.0],[-7.56362,110.7261,0.87],[-7.55508,110.7261,0.87],[-7.54654,110.7261,0.85],[-7.57216,110.7406,0.91],[-7.56362,110.7406,0.95],[-7.55508,110.7406,0.95],[-7.54654,110.7406,0.92],[-7.56362,110.7551,0.94],[-7.55508,110.7551,0.95],[-7.54654,110.7551,0.92],[-7.56362,110.7696,0.86],[-7.55508,110.7696,0.87],[-7.54654,110.7696,0.85]]}};
+    const KEC_KEYS = Object.keys(SUKOHARJO_PANEL);
+    const MONTH_LABELS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+    const METRIC_META = {
+      kasus: { label: 'Kasus DBD', unit: 'kasus', decimals: 0 },
+      ir: { label: 'IR DBD', unit: '/100 rb', decimals: 2 },
+      kepadatan: { label: 'Kepadatan Penduduk', unit: 'jiwa/km²', decimals: 1 },
+      hujan_rerata: { label: 'Rerata Curah Hujan', unit: 'mm/bln', decimals: 1 }
+    };
+
+    const PERIOD_ANALYSES = {
+      '2023': {
+        title: 'Analisis Periode 2023 (Fase Dasar / Relatif Kering)',
+        tag: '233 Kasus • Rerata Hujan 123,8 mm/bln',
+        text: 'Tahun 2023 mencatat intensitas hujan terendah (rerata 123,8 mm/bln) dengan 233 kasus DBD, 1 kematian (CFR 0,43%), dan IR kabupaten 25,56/100.000. Hotspot terkonsentrasi di koridor tengah–timur: Sukoharjo (37 kasus; hujan 95,9 mm/bln), Bendosari (32 kasus; IR tertinggi 49,39), dan Polokarto (29 kasus). Sebaliknya, Mojolaban dengan rerata hujan tertinggi (239,3 mm/bln) hanya mencatat 7 kasus, sehingga korelasi spasial kasus terhadap rerata hujan (r = -0,1247) maupun kepadatan (r = +0,1255) tidak signifikan.'
+      },
+      '2024': {
+        title: 'Analisis Periode 2024 (Fase Lonjakan / Puncak Wabah)',
+        tag: '562 Kasus (+141,2%) • Rerata Hujan 187,4 mm/bln (+51,4%)',
+        text: 'Lonjakan rerata curah hujan +51,4% ke 187,4 mm/bln beriringan dengan ledakan kasus DBD +141,2% menjadi 562 kasus (9 meninggal; CFR 1,60%; IR 61,32/100.000). Heatmap menyorot pergeseran hotspot tajam ke wilayah selatan berkepadatan rendah—Weru (102 kasus; IR 176,14; 169,8 mm/bln) dan Tawangsari (74 kasus; IR 129,84)—bersama Sukoharjo (99 kasus) dan Kartasura (84 kasus; 249,3 mm/bln). Baki yang padat (3.308,1 jiwa/km²) tetap rendah (11 kasus) dan Mojolaban dengan hujan tertinggi (283,1 mm/bln) hanya 22 kasus (indikasi flushing effect).'
+      },
+      '2025': {
+        title: 'Analisis Periode 2025 (Penurunan Kasus & Konsentrasi Perkotaan)',
+        tag: '270 Kasus (-52,0%) • Rerata Hujan 182,4 mm/bln',
+        text: 'Meski rerata curah hujan bertahan tinggi di 182,4 mm/bln, kasus DBD turun separuh (-52,0%) menjadi 270 kasus (IR 29,39/100.000), dengan CFR naik tipis ke 1,85% (5 meninggal). Sebaran sangat terpusat di koridor perkotaan: Sukoharjo (124 kasus; 45,9% total kabupaten; IR 123,32) dan Grogol (50 kasus; 200,2 mm/bln), sementara Weru turun drastis dari 102 menjadi 6 kasus. Korelasi peringkat antara rerata hujan dan kasus DBD pada 2025 menguat (Spearman ρ = +0,5232; p = 0,0809), mendekati batas signifikansi.'
+      },
+      'all': {
+        title: 'Analisis Agregat 2023–2025 (Sintesis Longitudinal 3 Tahun)',
+        tag: '1.065 Kasus • 15 Meninggal (CFR 1,41%) • Rerata Hujan 164,5 mm/bln',
+        text: 'Selama 2023–2025 tercatat 1.065 kasus DBD dengan rerata hujan kabupaten 164,5 mm/bln. Kecamatan Sukoharjo menjadi episentrum paling persisten (260 kasus kumulatif), diikuti Kartasura (134) dan Weru (133). Pada data panel (n = 36), kepadatan penduduk (r = +0,1686) dan rerata curah hujan tahunan (r = +0,1830) tidak signifikan secara linier spasial (R² = 4,68%); faktor yang paling menonjol adalah ukuran populasi (Spearman ρ = +0,3789; p = 0,0227) dan dinamika musiman antar-tahun.'
+      }
+    };
+
+    const state = {
+      year: '2024',
+      metric: 'kasus',
+      mode: 'kombinasi',
+      basemap: 'gmaps_m',
+      showLabels: true,
+      polyOpacity: 0.48,
+      heatRadius: 46,
+      selectedKec: 'WERU',
+      activeTab: 'peringkat',
+      corrX: 'hujan_rerata',
+      corrY: 'kasus',
+      corrMode: 'within'
+    };
+
+    let map, currentTileLayer, geoLayer, heatLayer, labelGroup;
+    let detailDbdChart = null, detailRainChart = null, corrScatterChart = null;
+    let geoBounds = null;
+
+    function fmtNum(val, dec = 0) {
+      if (val === null || val === undefined || isNaN(val)) return '-';
+      return Number(val).toLocaleString('id-ID', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      });
+    }
+
+    function getKecYearData(kecKey, year) {
+      const k = SUKOHARJO_PANEL[kecKey];
+      if (year !== 'all') return k.tahun[year];
+      const y23 = k.tahun['2023'], y24 = k.tahun['2024'], y25 = k.tahun['2025'];
+      const kasus = y23.kasus + y24.kasus + y25.kasus;
+      const meninggal = y23.meninggal + y24.meninggal + y25.meninggal;
+      const avgPop = Math.round((y23.penduduk + y24.penduduk + y25.penduduk) / 3);
+      const avgIr = Number(((y23.ir + y24.ir + y25.ir) / 3).toFixed(2));
+      const avgHujan = Number(((y23.hujan_total + y24.hujan_total + y25.hujan_total) / 3).toFixed(1));
+      const avgHujanRerata = Number(((y23.hujan_rerata + y24.hujan_rerata + y25.hujan_rerata) / 3).toFixed(1));
+      const maxPuncak = Math.max(y23.hujan_puncak, y24.hujan_puncak, y25.hujan_puncak);
+      const avgBulanan = MONTH_LABELS.map((_, idx) =>
+        Number(((y23.hujan_bulanan[idx] + y24.hujan_bulanan[idx] + y25.hujan_bulanan[idx]) / 3).toFixed(1))
+      );
+      return {
+        kasus,
+        kasus_l: y23.kasus_l + y24.kasus_l + y25.kasus_l,
+        kasus_p: y23.kasus_p + y24.kasus_p + y25.kasus_p,
+        meninggal,
+        cfr: kasus > 0 ? Number((meninggal / kasus * 100).toFixed(2)) : 0,
+        ir: avgIr,
+        penduduk: avgPop,
+        kepadatan: y25.kepadatan,
+        hujan_total: avgHujan,
+        hujan_rerata: avgHujanRerata,
+        hujan_puncak: maxPuncak,
+        bulan_puncak: avgBulanan.indexOf(Math.max(...avgBulanan)) + 1,
+        hujan_bulanan: avgBulanan
+      };
+    }
+
+    function getMetricValue(kecKey, year, metric) {
+      return getKecYearData(kecKey, year)[metric];
+    }
+
+    function getMetricStats(year, metric) {
+      const vals = KEC_KEYS.map(k => getMetricValue(k, year, metric));
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      return { min, max, span: max - min || 1 };
+    }
+
+    function getThermalColor(t) {
+      // t in [0, 1] -> crisp thermal YlOrRd scale
+      const stops = [
+        [0.00, [254, 249, 195]], // #fef9c3
+        [0.25, [253, 224, 71]],  // #fde047
+        [0.55, [251, 146, 60]],  // #fb923c
+        [0.80, [239, 68, 68]],   // #ef4444
+        [1.00, [153, 27, 27]]    // #991b1b
+      ];
+      const clamped = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [t0, c0] = stops[i];
+        const [t1, c1] = stops[i + 1];
+        if (clamped >= t0 && clamped <= t1) {
+          const f = (clamped - t0) / (t1 - t0);
+          const r = Math.round(c0[0] + (c1[0] - c0[0]) * f);
+          const g = Math.round(c0[1] + (c1[1] - c0[1]) * f);
+          const b = Math.round(c0[2] + (c1[2] - c0[2]) * f);
+          return `rgb(${r}, ${g}, ${b})`;
+        }
+      }
+      return 'rgb(153, 27, 27)';
+    }
+
+
+    // Self-contained Gaussian Thermal Heatmap Layer for Leaflet (zero external plugin dependency)
+    const ThermalHeatLayer = L.Layer.extend({
+      initialize: function(points, options) {
+        this._points = points || [];
+        L.setOptions(this, Object.assign({ radius: 46, blur: 32, minOpacity: 0.22 }, options));
+        this._grad = this._buildGradient({
+          0.15: '#fef08a',
+          0.40: '#facc15',
+          0.65: '#fb923c',
+          0.85: '#ef4444',
+          1.00: '#991b1b'
+        });
+      },
+      _buildGradient: function(grad) {
+        const c = document.createElement('canvas');
+        c.width = 1; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        Object.keys(grad).forEach(k => g.addColorStop(Number(k), grad[k]));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 1, 256);
+        return ctx.getImageData(0, 0, 1, 256).data;
+      },
+      onAdd: function(map) {
+        this._map = map;
+        this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated');
+        this._canvas.style.pointerEvents = 'none';
+        this._canvas.style.position = 'absolute';
+        this._canvas.style.zIndex = '350';
+        map.getPanes().overlayPane.appendChild(this._canvas);
+        map.on('moveend zoomend resize', this._reset, this);
+        this._reset();
+      },
+      onRemove: function(map) {
+        if (this._canvas && this._canvas.parentNode) {
+          this._canvas.parentNode.removeChild(this._canvas);
+        }
+        map.off('moveend zoomend resize', this._reset, this);
+      },
+      _reset: function() {
+        if (!this._map || !this._canvas) return;
+        const size = this._map.getSize();
+        const topLeft = this._map.containerPointToLayerPoint([0, 0]);
+        L.DomUtil.setPosition(this._canvas, topLeft);
+        this._canvas.width = size.x;
+        this._canvas.height = size.y;
+        this._redraw();
+      },
+      _redraw: function() {
+        const ctx = this._canvas.getContext('2d', { willReadFrequently: true });
+        const w = this._canvas.width, h = this._canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        if (!w || !h || !this._points.length) return;
+
+        const r = this.options.radius || 46;
+        // Draw alpha mask
+        this._points.forEach(pt => {
+          const p = this._map.latLngToContainerPoint([pt[0], pt[1]]);
+          if (p.x < -r || p.y < -r || p.x > w + r || p.y > h + r) return;
+          const intensity = Math.max(0.05, Math.min(1, pt[2] || 0.5));
+          const rad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          rad.addColorStop(0, `rgba(0,0,0,${(intensity * 0.58).toFixed(3)})`);
+          rad.addColorStop(0.55, `rgba(0,0,0,${(intensity * 0.22).toFixed(3)})`);
+          rad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Colorize alpha mask with thermal LUT
+        const img = ctx.getImageData(0, 0, w, h);
+        const data = img.data;
+        const grad = this._grad;
+        for (let i = 0; i < data.length; i += 4) {
+          const alpha = data[i + 3];
+          if (alpha > 8) {
+            const j = Math.min(255, alpha) * 4;
+            data[i] = grad[j];
+            data[i + 1] = grad[j + 1];
+            data[i + 2] = grad[j + 2];
+            data[i + 3] = Math.min(220, Math.round(alpha * 1.15));
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+    });
+
+    function createBasemapLayer(key) {
+      const opts = { maxZoom: 19, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: '&copy; Google Maps' };
+      if (key === 'gmaps_m') return L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', opts);
+      if (key === 'gmaps_y') return L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', opts);
+      if (key === 'gmaps_s') return L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', opts);
+      if (key === 'gmaps_p') return L.tileLayer('https://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', opts);
+      return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; ArcGIS'
+      });
+    }
+
+    function buildPopupHtml(kecKey) {
+      const k = SUKOHARJO_PANEL[kecKey];
+      const d = getKecYearData(kecKey, state.year);
+      const yrLabel = state.year === 'all' ? 'Agregat 2023–2025' : `Tahun ${state.year}`;
+      return `
+        <div class="min-w-[220px]">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2">
+            <div>
+              <div class="text-[10px] font-bold uppercase text-red-600">${yrLabel}</div>
+              <div class="text-sm font-extrabold text-slate-900">Kec. ${k.nama}</div>
+            </div>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800">${fmtNum(d.kasus)} kasus</span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+            <div class="text-slate-500">IR (/100 rb):</div>
+            <div class="font-bold text-slate-900 text-right">${fmtNum(d.ir, 2)}</div>
+            <div class="text-slate-500">Meninggal / CFR:</div>
+            <div class="font-bold text-slate-900 text-right">${fmtNum(d.meninggal)} (${fmtNum(d.cfr, 2)}%)</div>
+            <div class="text-slate-500">Kepadatan:</div>
+            <div class="font-bold text-slate-900 text-right">${fmtNum(d.kepadatan, 1)} /km²</div>
+            <div class="text-slate-500">Rerata Hujan:</div>
+            <div class="font-bold text-slate-900 text-right">${fmtNum(d.hujan_rerata, 1)} mm/bln</div>
+            <div class="text-slate-500">Total Tahunan:</div>
+            <div class="font-bold text-slate-900 text-right">${fmtNum(d.hujan_total, 1)} mm/thn</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMapLayers() {
+      const stats = getMetricStats(state.year, state.metric);
+      const meta = METRIC_META[state.metric];
+      const sorted = [...KEC_KEYS].sort((a, b) => getMetricValue(b, state.year, state.metric) - getMetricValue(a, state.year, state.metric));
+      const top3 = new Set(sorted.slice(0, 3));
+
+      // 1. GeoJSON Partition Layer
+      if (geoLayer) map.removeLayer(geoLayer);
+      const showFill = state.mode === 'kombinasi' || state.mode === 'partisi';
+      const fillOp = showFill ? state.polyOpacity : 0.02;
+
+      geoLayer = L.geoJSON(SUKOHARJO_GEOJSON, {
+        style: feature => {
+          const id = feature.properties.id;
+          const val = getMetricValue(id, state.year, state.metric);
+          const t = (val - stats.min) / stats.span;
+          const isSelected = id === state.selectedKec;
+          return {
+            fillColor: getThermalColor(t),
+            fillOpacity: fillOp,
+            color: isSelected ? '#0f172a' : (state.basemap === 'gmaps_s' || state.basemap === 'gmaps_y' ? '#ffffff' : '#334155'),
+            weight: isSelected ? 3.2 : 1.6,
+            dashArray: isSelected ? '' : '3 2'
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const id = feature.properties.id;
+          const nama = feature.properties.nama;
+          const val = getMetricValue(id, state.year, state.metric);
+          layer.bindTooltip(
+            `<div class="text-xs font-bold">${nama}</div><div class="text-[11px]">${meta.label}: <b>${fmtNum(val, meta.decimals)} ${meta.unit}</b></div>`,
+            { sticky: true, direction: 'top' }
+          );
+          layer.bindPopup(() => buildPopupHtml(id));
+          layer.on({
+            mouseover: e => {
+              e.target.setStyle({ weight: 3, color: '#0f172a', fillOpacity: showFill ? Math.min(0.85, fillOp + 0.18) : 0.18 });
+            },
+            mouseout: e => {
+              geoLayer.resetStyle(e.target);
+            },
+            click: () => {
+              state.selectedKec = id;
+              renderAll(false);
+            }
+          });
+        }
+      }).addTo(map);
+
+      if (!geoBounds) {
+        geoBounds = geoLayer.getBounds();
+        map.fitBounds(geoBounds, { padding: [22, 22] });
+      }
+
+      // 2. Gaussian Heatmap Layer
+      if (heatLayer) map.removeLayer(heatLayer);
+      if (state.mode === 'kombinasi' || state.mode === 'heatmap') {
+        const heatPoints = [];
+        KEC_KEYS.forEach(k => {
+          const val = getMetricValue(k, state.year, state.metric);
+          const norm = Math.max(0.06, (val - stats.min) / stats.span);
+          // Boost top hotspots slightly with power curve so highest areas glow unmistakably
+          const intensity = Math.pow(norm, 0.85);
+          SUKOHARJO_PANEL[k].heat_points.forEach(pt => {
+            heatPoints.push([pt[0], pt[1], Number((intensity * pt[2]).toFixed(3))]);
+          });
+        });
+        heatLayer = new ThermalHeatLayer(heatPoints, {
+          radius: state.heatRadius,
+          blur: Math.round(state.heatRadius * 0.68)
+        }).addTo(map);
+      }
+
+      // 3. Kecamatan Labels
+      if (labelGroup) map.removeLayer(labelGroup);
+      labelGroup = L.layerGroup();
+      if (state.showLabels) {
+        KEC_KEYS.forEach(k => {
+          const c = SUKOHARJO_PANEL[k].centroid;
+          const val = getMetricValue(k, state.year, state.metric);
+          const isHot = top3.has(k);
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="kec-label-badge ${isHot ? 'hotspot' : ''}">${SUKOHARJO_PANEL[k].nama}<br/><span style="opacity:0.92">${fmtNum(val, meta.decimals)}</span></div>`,
+            iconSize: [0, 0]
+          });
+          L.marker(c, { icon, interactive: false }).addTo(labelGroup);
+        });
+        labelGroup.addTo(map);
+      }
+
+      // 4. Update Legend
+      const yrText = state.year === 'all' ? '2023–2025' : state.year;
+      document.getElementById('legendTitle').textContent = `${meta.label} (${yrText})`;
+      document.getElementById('legendMin').textContent = `${fmtNum(stats.min, meta.decimals)}`;
+      document.getElementById('legendMid').textContent = `${fmtNum((stats.min + stats.max) / 2, meta.decimals)}`;
+      document.getElementById('legendMax').textContent = `${fmtNum(stats.max, meta.decimals)} ${meta.unit}`;
+    }
+
+    function renderKpis() {
+      const yrText = state.year === 'all' ? '2023–2025' : state.year;
+      let totalKasus = 0, totalMeninggal = 0, totalPop = 0, sumHujan = 0;
+      KEC_KEYS.forEach(k => {
+        const d = getKecYearData(k, state.year);
+        totalKasus += d.kasus;
+        totalMeninggal += d.meninggal;
+        totalPop += d.penduduk;
+        sumHujan += d.hujan_rerata;
+      });
+      const cfr = totalKasus > 0 ? (totalMeninggal / totalKasus * 100) : 0;
+      const irKab = state.year === 'all'
+        ? (totalKasus / 3) / totalPop * 100000
+        : (totalKasus / totalPop * 100000);
+      const avgHujan = sumHujan / KEC_KEYS.length;
+      const avgDens = totalPop / 466.66;
+
+      // Top hotspot for current metric
+      const sorted = [...KEC_KEYS].sort((a, b) => getMetricValue(b, state.year, state.metric) - getMetricValue(a, state.year, state.metric));
+      const topKec = sorted[0];
+      const topVal = getMetricValue(topKec, state.year, state.metric);
+      const meta = METRIC_META[state.metric];
+
+      document.getElementById('kpi1Label').textContent = `Total Kasus DBD (${yrText})`;
+      document.getElementById('kpi1Value').textContent = fmtNum(totalKasus);
+      document.getElementById('kpi1Sub').textContent = `${fmtNum(totalMeninggal)} meninggal (CFR ${fmtNum(cfr, 2)}%)`;
+
+      document.getElementById('kpi2Label').textContent = state.year === 'all' ? 'Rata-rata IR Tahunan' : `IR Kabupaten (${yrText})`;
+      document.getElementById('kpi2Value').textContent = `${fmtNum(irKab, 2)}`;
+      document.getElementById('kpi2Sub').textContent = `/100 rb (${fmtNum(totalPop)} jiwa)`;
+
+      document.getElementById('kpi3Value').textContent = SUKOHARJO_PANEL[topKec].nama;
+      document.getElementById('kpi3Sub').textContent = `${fmtNum(topVal, meta.decimals)} ${meta.unit}`;
+      document.getElementById('kpiHotspotBtn').dataset.hotspot = topKec;
+
+      document.getElementById('kpi4Label').textContent = state.year === 'all' ? 'Rerata Curah Hujan (2023–2025)' : `Rerata Curah Hujan (${yrText})`;
+      document.getElementById('kpi4Value').textContent = `${fmtNum(avgHujan, 1)} mm/bln`;
+      document.getElementById('kpi4Sub').textContent = `${fmtNum(avgDens, 1)} jiwa/km²`;
+
+      const pa = PERIOD_ANALYSES[state.year];
+      if (pa) {
+        document.getElementById('periodAnalysisTitle').textContent = pa.title;
+        document.getElementById('periodAnalysisTag').textContent = pa.tag;
+        document.getElementById('periodAnalysisText').textContent = pa.text;
+      }
+    }
+
+    function renderRanking() {
+      const stats = getMetricStats(state.year, state.metric);
+      const meta = METRIC_META[state.metric];
+      const yrText = state.year === 'all' ? '2023–2025' : state.year;
+      document.getElementById('rankHeader').textContent = `${meta.label} (${yrText})`;
+
+      const sorted = [...KEC_KEYS].sort((a, b) => getMetricValue(b, state.year, state.metric) - getMetricValue(a, state.year, state.metric));
+      const container = document.getElementById('rankingList');
+      container.innerHTML = sorted.map((k, idx) => {
+        const d = getKecYearData(k, state.year);
+        const val = d[state.metric];
+        const t = (val - stats.min) / stats.span;
+        const pct = Math.max(8, Math.round(t * 100));
+        const color = getThermalColor(t);
+        const isSel = k === state.selectedKec;
+        return `
+          <button type="button" data-kec="${k}" class="rank-item w-full text-left p-2 rounded-xl border transition ${isSel ? 'border-red-500 bg-red-50/70 ring-1 ring-red-400' : 'border-slate-200 hover:bg-slate-50'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 h-5 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 ${idx < 3 ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-700'}">${idx + 1}</span>
+                <span class="text-xs font-bold text-slate-900 truncate">${SUKOHARJO_PANEL[k].nama}</span>
+              </div>
+              <span class="text-xs font-extrabold text-slate-900 shrink-0">${fmtNum(val, meta.decimals)} <span class="text-[10px] font-medium text-slate-500">${meta.unit}</span></span>
+            </div>
+            <div class="mt-1.5 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full" style="width:${pct}%; background:${color};"></div>
+            </div>
+            <div class="mt-1 flex items-center justify-between text-[10px] text-slate-500">
+              <span>IR: ${fmtNum(d.ir, 1)}</span>
+              <span>Kepadatan: ${fmtNum(d.kepadatan, 0)}/km²</span>
+              <span>Hujan: ${fmtNum(d.hujan_rerata, 1)} mm/bln</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.rank-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kec = btn.dataset.kec;
+          state.selectedKec = kec;
+          focusKecamatan(kec);
+          renderAll(false);
+        });
+      });
+    }
+
+    function renderDetail() {
+      const k = SUKOHARJO_PANEL[state.selectedKec];
+      const d = getKecYearData(state.selectedKec, state.year);
+      const yrText = state.year === 'all' ? 'Agregat / Rata-rata 2023–2025' : `Tahun ${state.year}`;
+      document.getElementById('detailName').textContent = k.nama;
+      document.getElementById('detailKecSelect').value = state.selectedKec;
+      document.getElementById('detailRainTitle').textContent = `Curah Hujan Bulanan — ${k.nama} (${yrText})`;
+
+      document.getElementById('detailMetricsGrid').innerHTML = `
+        <div class="bg-red-50 border border-red-100 rounded-xl p-2.5">
+          <div class="text-[10px] font-semibold text-red-700">Kasus DBD (${yrText})</div>
+          <div class="text-base font-extrabold text-red-900">${fmtNum(d.kasus)} <span class="text-[11px] font-medium">(${d.kasus_l}L / ${d.kasus_p}P)</span></div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[10px] font-semibold text-slate-500">IR &amp; Mortalitas</div>
+          <div class="text-base font-extrabold text-slate-900">${fmtNum(d.ir, 2)} <span class="text-[11px] font-medium text-slate-600">/100 rb</span></div>
+          <div class="text-[10px] text-slate-500">${fmtNum(d.meninggal)} meninggal (CFR ${fmtNum(d.cfr, 2)}%)</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[10px] font-semibold text-slate-500">Kepadatan &amp; Luas</div>
+          <div class="text-base font-extrabold text-slate-900">${fmtNum(d.kepadatan, 1)} <span class="text-[11px] font-medium text-slate-600">jiwa/km²</span></div>
+          <div class="text-[10px] text-slate-500">${fmtNum(d.penduduk)} jiwa &bull; ${fmtNum(k.luas_km2, 2)} km²</div>
+        </div>
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-2.5">
+          <div class="text-[10px] font-semibold text-blue-700">Rerata Curah Hujan</div>
+          <div class="text-base font-extrabold text-blue-900">${fmtNum(d.hujan_rerata, 1)} <span class="text-[11px] font-medium">mm/bln</span></div>
+          <div class="text-[10px] text-blue-700">Total: ${fmtNum(d.hujan_total, 1)} mm/thn</div>
+        </div>
+      `;
+
+      // DBD 2023-2025 Chart
+      const dbdSeries = ['2023', '2024', '2025'].map(y => k.tahun[y].kasus);
+      const irSeries = ['2023', '2024', '2025'].map(y => k.tahun[y].ir);
+      if (detailDbdChart) detailDbdChart.destroy();
+      detailDbdChart = new Chart(document.getElementById('detailDbdChart'), {
+        type: 'bar',
+        data: {
+          labels: ['2023', '2024', '2025'],
+          datasets: [
+            {
+              label: 'Kasus DBD',
+              data: dbdSeries,
+              backgroundColor: ['#fb923c', '#dc2626', '#f59e0b'],
+              borderRadius: 6,
+              yAxisID: 'y'
+            },
+            {
+              label: 'IR (/100 rb)',
+              data: irSeries,
+              type: 'line',
+              borderColor: '#0f172a',
+              backgroundColor: '#0f172a',
+              borderWidth: 2,
+              tension: 0.25,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true, labels: { boxWidth: 10, font: { size: 10 } } } },
+          scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { font: { size: 10 } } },
+            x: { ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Monthly Rain Chart
+      if (detailRainChart) detailRainChart.destroy();
+      detailRainChart = new Chart(document.getElementById('detailRainChart'), {
+        type: 'bar',
+        data: {
+          labels: MONTH_LABELS,
+          datasets: [{
+            label: 'Curah Hujan (mm)',
+            data: d.hujan_bulanan,
+            backgroundColor: '#3b82f6',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+            x: { ticks: { font: { size: 9 } } }
+          }
+        }
+      });
+    }
+
+    function pearson(xs, ys) {
+      const n = xs.length;
+      const mx = xs.reduce((a, b) => a + b, 0) / n;
+      const my = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, dx = 0, dy = 0;
+      for (let i = 0; i < n; i++) {
+        num += (xs[i] - mx) * (ys[i] - my);
+        dx += (xs[i] - mx) ** 2;
+        dy += (ys[i] - my) ** 2;
+      }
+      return dx && dy ? num / Math.sqrt(dx * dy) : 0;
+    }
+
+    function ranks(arr) {
+      const sorted = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+      const r = new Array(arr.length);
+      let i = 0;
+      while (i < sorted.length) {
+        let j = i;
+        while (j + 1 < sorted.length && sorted[j + 1].v === sorted[i].v) j++;
+        const avgRank = (i + j) / 2 + 1;
+        for (let k = i; k <= j; k++) r[sorted[k].i] = avgRank;
+        i = j + 1;
+      }
+      return r;
+    }
+
+    function spearman(xs, ys) {
+      return pearson(ranks(xs), ranks(ys));
+    }
+
+    function logGamma(z) {
+      const p = [676.5203681218851, -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+        9.9843695780195716e-6, 1.5056327351493116e-7];
+      if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+      z -= 1;
+      let x = 0.99999999999980993;
+      for (let i = 0; i < p.length; i++) x += p[i] / (z + i + 1);
+      const t = z + p.length - 0.5;
+      return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+    }
+
+    function betacf(a, b, x) {
+      let qab = a + b, qap = a + 1, qam = a - 1;
+      let c = 1, d = 1 - qab * x / qap;
+      if (Math.abs(d) < 1e-30) d = 1e-30;
+      d = 1 / d;
+      let h = d;
+      for (let m = 1; m <= 100; m++) {
+        let m2 = 2 * m;
+        let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30;
+        c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+        d = 1 / d; h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30;
+        c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+        d = 1 / d;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1) < 3e-7) break;
+      }
+      return h;
+    }
+
+    function regBeta(a, b, x) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+      if (x < (a + 1) / (a + b + 2)) return bt * betacf(a, b, x) / a;
+      return 1 - bt * betacf(b, a, 1 - x) / b;
+    }
+
+    function corrPValue(r, df) {
+      if (Math.abs(r) >= 0.999999) return 0;
+      const t = Math.abs(r) * Math.sqrt(df / (1 - r * r));
+      const x = df / (df + t * t);
+      return regBeta(df / 2, 0.5, x);
+    }
+
+    function buildCorrSeries(mode, xKey, yKey) {
+      const pts23 = [], pts24 = [], pts25 = [];
+      const allX = [], allY = [];
+      const activeKecs = mode === 'nomojo' ? KEC_KEYS.filter(k => k !== 'MOJOLABAN') : KEC_KEYS;
+
+      const meansX = {}, meansY = {};
+      if (mode === 'within') {
+        activeKecs.forEach(k => {
+          const xs = ['2023', '2024', '2025'].map(y => SUKOHARJO_PANEL[k].tahun[y][xKey]);
+          const ys = ['2023', '2024', '2025'].map(y => SUKOHARJO_PANEL[k].tahun[y][yKey]);
+          meansX[k] = xs.reduce((a, b) => a + b, 0) / 3;
+          meansY[k] = ys.reduce((a, b) => a + b, 0) / 3;
+        });
+      }
+
+      ['2023', '2024', '2025'].forEach(yr => {
+        activeKecs.forEach(k => {
+          const d = SUKOHARJO_PANEL[k].tahun[yr];
+          const xv = mode === 'within' ? Number((d[xKey] - meansX[k]).toFixed(2)) : d[xKey];
+          const yv = mode === 'within' ? Number((d[yKey] - meansY[k]).toFixed(2)) : d[yKey];
+          allX.push(xv);
+          allY.push(yv);
+          const pt = { x: xv, y: yv, label: `${SUKOHARJO_PANEL[k].nama} (${yr})` };
+          if (yr === '2023') pts23.push(pt);
+          else if (yr === '2024') pts24.push(pt);
+          else pts25.push(pt);
+        });
+      });
+
+      const n = allX.length;
+      const dfPearson = mode === 'within' ? n - activeKecs.length - 1 : n - 2;
+      const dfSpearman = n - 2;
+      const r = pearson(allX, allY);
+      const pR = corrPValue(r, dfPearson);
+      const rho = spearman(allX, allY);
+      const pRho = corrPValue(rho, dfSpearman);
+
+      // OLS trendline endpoints
+      const mx = allX.reduce((a, b) => a + b, 0) / n;
+      const my = allY.reduce((a, b) => a + b, 0) / n;
+      let sxy = 0, sxx = 0;
+      for (let i = 0; i < n; i++) {
+        sxy += (allX[i] - mx) * (allY[i] - my);
+        sxx += (allX[i] - mx) ** 2;
+      }
+      const slope = sxx ? sxy / sxx : 0;
+      const intercept = my - slope * mx;
+      const minX = Math.min(...allX), maxX = Math.max(...allX);
+      const trendLine = [
+        { x: minX, y: Number((intercept + slope * minX).toFixed(2)) },
+        { x: maxX, y: Number((intercept + slope * maxX).toFixed(2)) }
+      ];
+
+      return { pts23, pts24, pts25, r, pR, rho, pRho, n, dfPearson, trendLine };
+    }
+
+    function fmtP(p) {
+      return `p = ${p.toFixed(4).replace('.', ',')}`;
+    }
+
+    function sigBadge(p) {
+      if (p < 0.05) return { text: 'Signifikan (p < 0,05)', cls: 'text-emerald-700' };
+      if (p < 0.10) return { text: 'Mendekati α = 0,05', cls: 'text-amber-700' };
+      return { text: 'Tidak signifikan', cls: 'text-slate-500' };
+    }
+
+    function renderCorrelation() {
+      const xKey = state.corrX;
+      const yKey = state.corrY;
+      const mode = state.corrMode;
+
+      const resPooled = buildCorrSeries('pooled', xKey, yKey);
+      const resWithin = buildCorrSeries('within', xKey, yKey);
+      const resNoMojo = buildCorrSeries('nomojo', xKey, yKey);
+      const active = mode === 'within' ? resWithin : (mode === 'nomojo' ? resNoMojo : resPooled);
+
+      const modeShort = mode === 'within' ? 'Within-Kec (FE)' : (mode === 'nomojo' ? 'Tanpa Mojolaban' : 'Pooled');
+      document.getElementById('corrPearsonLabel').textContent = `Pearson r (${modeShort})`;
+      document.getElementById('corrSpearmanLabel').textContent = `Spearman ρ (${modeShort})`;
+      document.getElementById('corrPearson').textContent = (active.r >= 0 ? '+' : '') + active.r.toFixed(4).replace('.', ',');
+      const sR = sigBadge(active.pR);
+      document.getElementById('corrPearsonNote').className = `text-[11px] font-semibold ${sR.cls}`;
+      document.getElementById('corrPearsonNote').textContent = `${fmtP(active.pR)} • ${sR.text}`;
+
+      document.getElementById('corrSpearman').textContent = (active.rho >= 0 ? '+' : '') + active.rho.toFixed(4).replace('.', ',');
+      const sRho = sigBadge(active.pRho);
+      document.getElementById('corrSpearmanNote').className = `text-[11px] font-semibold ${sRho.cls}`;
+      document.getElementById('corrSpearmanNote').textContent = `${fmtP(active.pRho)} • ${sRho.text}`;
+
+      const titles = {
+        pooled: 'Sebaran Pooled Panel (12 Kecamatan × 3 Tahun)',
+        within: 'Deviasi Within-Kecamatan (ΔX vs ΔY, Fixed Effects)',
+        nomojo: 'Uji Sensitivitas Tanpa Outlier Mojolaban (11 Kec × 3 Thn)'
+      };
+      document.getElementById('corrChartTitle').textContent = titles[mode];
+      document.getElementById('corrSampleBadge').textContent = mode === 'within' ? `n = 36 (df = 23)` : `n = ${active.n}`;
+
+      // 3-Method Comparison Mini-Table
+      const compRows = [
+        { key: 'pooled', label: 'Pooled (n=36)', res: resPooled },
+        { key: 'within', label: 'Within-Kecamatan (FE)', res: resWithin },
+        { key: 'nomojo', label: 'Tanpa Mojolaban (n=33)', res: resNoMojo }
+      ];
+      document.getElementById('corrCompareList').innerHTML = compRows.map(item => {
+        const isAct = item.key === mode;
+        const pMin = Math.min(item.res.pR, item.res.pRho);
+        const dotCls = pMin < 0.05 ? 'bg-emerald-500' : (pMin < 0.10 ? 'bg-amber-500' : 'bg-slate-300');
+        return `
+          <div class="flex items-center justify-between px-2 py-1 rounded-lg ${isAct ? 'bg-white border border-red-200 font-semibold text-slate-900' : 'text-slate-600'}">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full ${dotCls}"></span>
+              ${item.label}
+            </span>
+            <span>r=${(item.res.r >= 0 ? '+' : '') + item.res.r.toFixed(3).replace('.', ',')} | &rho;=${(item.res.rho >= 0 ? '+' : '') + item.res.rho.toFixed(3).replace('.', ',')}</span>
+          </div>
+        `;
+      }).join('');
+
+      const insightMap = {
+        hujan_rerata: {
+          within: 'Temuan Kunci Fixed Effects: Saat karakteristik dasar tiap kecamatan dikontrol, kenaikan rerata curah hujan di dalam kecamatan yang sama berkorelasi positif signifikan terhadap kenaikan kasus DBD (Spearman ρ = +0,3503, p = 0,0362; r = +0,3905, p = 0,0536).',
+          nomojo: 'Uji Sensitivitas: Mojolaban mencatat hujan tertinggi (201,6–283,1 mm/bln) tetapi kasus DBD rendah (7–22 kasus). Saat Mojolaban dikeluarkan (n=33), korelasi linier kasus vs rerata hujan menguat hampir 2x menjadi r = +0,3062 (p = 0,0831).',
+          pooled: 'Pada data pooled mentah (n=36), perbedaan baseline antar-kecamatan menutupi efek hujan (r = +0,1830, p = 0,2855). Beralih ke mode Fixed Effects untuk melihat efek perubahan curah hujan di dalam kecamatan yang sama.'
+        },
+        kepadatan: {
+          within: 'Di dalam kecamatan yang sama (Fixed Effects), perubahan kepadatan penduduk sangat kecil dalam 3 tahun dan tidak berkorelasi signifikan dengan lonjakan DBD (r = +0,1533, p = 0,4644).',
+          nomojo: 'Meski tanpa Mojolaban, kepadatan penduduk tetap tidak signifikan secara linier karena kontras antara Weru (jarang namun 102 kasus di 2024) dan Baki (padat namun hanya 11 kasus).',
+          pooled: 'Kepadatan penduduk tidak signifikan di seluruh metode (pooled r = +0,1686, p = 0,3256), menunjukkan faktor lingkungan mikro (ABJ, PSN 3M Plus) lebih dominan dibanding kepadatan semata.'
+        },
+        penduduk: {
+          within: 'Perubahan populasi dalam 3 tahun relatif stabil sehingga efek within-kecamatan tidak signifikan; efek ukuran populasi terutama tampak antar-kecamatan (pooled).',
+          nomojo: 'Tanpa Mojolaban, kecamatan berpenduduk besar tetap cenderung mencatat jumlah kasus absolut lebih banyak (efek population at risk).',
+          pooled: 'Jumlah penduduk menunjukkan korelasi peringkat positif signifikan terhadap kasus absolut DBD (Spearman ρ = +0,3789, p = 0,0227) akibat efek population at risk.'
+        }
+      };
+      document.getElementById('corrInsight').textContent = (insightMap[xKey] && insightMap[xKey][mode]) || '';
+
+      if (corrScatterChart) corrScatterChart.destroy();
+      corrScatterChart = new Chart(document.getElementById('corrScatterChart'), {
+        type: 'scatter',
+        data: {
+          datasets: [
+            { label: '2023', data: active.pts23, backgroundColor: '#3b82f6', pointRadius: 4 },
+            { label: '2024', data: active.pts24, backgroundColor: '#dc2626', pointRadius: 5 },
+            { label: '2025', data: active.pts25, backgroundColor: '#f59e0b', pointRadius: 4 },
+            {
+              label: 'Tren OLS',
+              data: active.trendLine,
+              type: 'line',
+              borderColor: '#0f172a',
+              borderWidth: 1.8,
+              borderDash: [4, 3],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => ctx.raw.label
+                  ? `${ctx.raw.label}: X=${fmtNum(ctx.raw.x, 1)}, Y=${fmtNum(ctx.raw.y, 1)}`
+                  : `Garis Tren OLS`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { font: { size: 10 } } },
+            y: { beginAtZero: mode !== 'within', ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function focusKecamatan(kecKey) {
+      if (!geoLayer) return;
+      geoLayer.eachLayer(layer => {
+        if (layer.feature && layer.feature.properties.id === kecKey) {
+          map.fitBounds(layer.getBounds(), { padding: [55, 55], maxZoom: 13 });
+          layer.openPopup();
+        }
+      });
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['peringkat', 'detail', 'korelasi'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        el.classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.side-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-red-600', active);
+        btn.classList.toggle('text-red-700', active);
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+      if (tabName === 'detail') renderDetail();
+      if (tabName === 'korelasi') renderCorrelation();
+    }
+
+    function renderAll(reRenderMap = true) {
+      if (reRenderMap) renderMapLayers();
+      else renderMapLayers();
+      renderKpis();
+      renderRanking();
+      if (state.activeTab === 'detail') renderDetail();
+      if (state.activeTab === 'korelasi') renderCorrelation();
+    }
+
+    function initApp() {
+      // Populate detail selector
+      const sel = document.getElementById('detailKecSelect');
+      sel.innerHTML = KEC_KEYS.map(k => `<option value="${k}">${SUKOHARJO_PANEL[k].nama}</option>`).join('');
+      sel.value = state.selectedKec;
+      sel.addEventListener('change', e => {
+        state.selectedKec = e.target.value;
+        focusKecamatan(state.selectedKec);
+        renderAll();
+      });
+
+      // Init Leaflet map
+      map = L.map('map', { zoomControl: true }).setView([-7.68, 110.83], 11);
+      currentTileLayer = createBasemapLayer(state.basemap).addTo(map);
+
+      // Event bindings
+      document.querySelectorAll('.year-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.year = btn.dataset.year;
+          document.querySelectorAll('.year-btn').forEach(b => {
+            const active = b.dataset.year === state.year;
+            b.className = `year-btn px-2.5 py-1 text-xs font-semibold rounded-md transition ${active ? 'bg-white text-red-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+          });
+          renderAll();
+        });
+      });
+
+      document.getElementById('metricSelect').addEventListener('change', e => {
+        state.metric = e.target.value;
+        renderAll();
+      });
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            const active = b.dataset.mode === state.mode;
+            b.className = `mode-btn px-2.5 py-1 rounded-md font-semibold transition ${active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`;
+          });
+          renderMapLayers();
+        });
+      });
+
+      document.getElementById('basemapSelect').addEventListener('change', e => {
+        state.basemap = e.target.value;
+        if (currentTileLayer) map.removeLayer(currentTileLayer);
+        currentTileLayer = createBasemapLayer(state.basemap).addTo(map);
+        currentTileLayer.bringToBack();
+        renderMapLayers();
+      });
+
+      document.getElementById('toggleLabels').addEventListener('change', e => {
+        state.showLabels = e.target.checked;
+        renderMapLayers();
+      });
+
+      document.getElementById('opacitySlider').addEventListener('input', e => {
+        state.polyOpacity = Number(e.target.value) / 100;
+        renderMapLayers();
+      });
+
+      document.getElementById('radiusSlider').addEventListener('input', e => {
+        state.heatRadius = Number(e.target.value);
+        renderMapLayers();
+      });
+
+      document.getElementById('resetViewBtn').addEventListener('click', () => {
+        if (geoBounds) map.fitBounds(geoBounds, { padding: [22, 22] });
+      });
+
+      document.getElementById('kpiHotspotBtn').addEventListener('click', e => {
+        const kec = e.currentTarget.dataset.hotspot;
+        if (kec) {
+          state.selectedKec = kec;
+          focusKecamatan(kec);
+          renderAll();
+        }
+      });
+
+      document.querySelectorAll('.side-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('corrXSelect').addEventListener('change', e => {
+        state.corrX = e.target.value;
+        renderCorrelation();
+      });
+
+      document.getElementById('corrYSelect').addEventListener('change', e => {
+        state.corrY = e.target.value;
+        renderCorrelation();
+      });
+
+      document.querySelectorAll('.corrmode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.corrMode = btn.dataset.corrmode;
+          document.querySelectorAll('.corrmode-btn').forEach(b => {
+            const active = b.dataset.corrmode === state.corrMode;
+            b.className = `corrmode-btn py-1.5 rounded-md transition ${active ? 'bg-white text-red-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+          });
+          renderCorrelation();
+        });
+      });
+
+      // About modal controls
+      const aboutModal = document.getElementById('aboutModal');
+      const openAbout = () => aboutModal.classList.remove('hidden');
+      const closeAbout = () => aboutModal.classList.add('hidden');
+      document.getElementById('openAboutBtn').addEventListener('click', openAbout);
+      document.getElementById('footerAboutBtn').addEventListener('click', openAbout);
+      document.getElementById('closeAboutBtn').addEventListener('click', closeAbout);
+      aboutModal.addEventListener('click', e => {
+        if (e.target === aboutModal) closeAbout();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !aboutModal.classList.contains('hidden')) closeAbout();
+      });
+
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
