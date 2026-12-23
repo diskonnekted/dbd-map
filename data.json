@@ -291,12 +291,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 40,
+        "kasus": 3,
         "kasus_l": 0,
-        "kasus_p": 40,
+        "kasus_p": 3,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 1.0,
+        "ir": 0.07,
         "penduduk": 40034,
         "kepadatan": 745.1,
         "hujan_total": 3497.5,
@@ -318,7 +318,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -614,12 +614,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 117,
+        "kasus": 34,
         "kasus_l": 0,
-        "kasus_p": 117,
+        "kasus_p": 34,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 3.5,
+        "ir": 1.02,
         "penduduk": 33459,
         "kepadatan": 991.7,
         "hujan_total": 3497.5,
@@ -641,7 +641,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -937,12 +937,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 1,
+        "kasus": 0,
         "kasus_l": 0,
-        "kasus_p": 1,
+        "kasus_p": 0,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.03,
+        "ir": 0.0,
         "penduduk": 32986,
         "kepadatan": 649.7,
         "hujan_total": 3497.5,
@@ -964,7 +964,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -1260,12 +1260,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 88,
+        "kasus": 9,
         "kasus_l": 0,
-        "kasus_p": 88,
+        "kasus_p": 9,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 1.8,
+        "ir": 0.18,
         "penduduk": 48959,
         "kepadatan": 809.5,
         "hujan_total": 3497.5,
@@ -1287,7 +1287,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -1583,12 +1583,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 10,
+        "kasus": 3,
         "kasus_l": 0,
-        "kasus_p": 10,
+        "kasus_p": 3,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.28,
+        "ir": 0.08,
         "penduduk": 35535,
         "kepadatan": 382.3,
         "hujan_total": 3497.5,
@@ -1610,7 +1610,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -1906,12 +1906,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 6,
+        "kasus": 1,
         "kasus_l": 0,
-        "kasus_p": 6,
+        "kasus_p": 1,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.07,
+        "ir": 0.01,
         "penduduk": 86593,
         "kepadatan": 2125.5,
         "hujan_total": 3497.5,
@@ -1933,7 +1933,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -2229,12 +2229,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 70,
+        "kasus": 15,
         "kasus_l": 0,
-        "kasus_p": 70,
+        "kasus_p": 15,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 1.56,
+        "ir": 0.34,
         "penduduk": 44775,
         "kepadatan": 974.0,
         "hujan_total": 3497.5,
@@ -2256,7 +2256,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -2552,12 +2552,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 102,
+        "kasus": 24,
         "kasus_l": 0,
-        "kasus_p": 102,
+        "kasus_p": 24,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 2.37,
+        "ir": 0.56,
         "penduduk": 43116,
         "kepadatan": 792.4,
         "hujan_total": 3497.5,
@@ -2579,7 +2579,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -2875,12 +2875,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 23,
+        "kasus": 2,
         "kasus_l": 0,
-        "kasus_p": 23,
+        "kasus_p": 2,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.49,
+        "ir": 0.04,
         "penduduk": 47216,
         "kepadatan": 579.7,
         "hujan_total": 3497.5,
@@ -2902,7 +2902,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -3198,12 +3198,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 20,
+        "kasus": 4,
         "kasus_l": 0,
-        "kasus_p": 20,
+        "kasus_p": 4,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.41,
+        "ir": 0.08,
         "penduduk": 49218,
         "kepadatan": 984.6,
         "hujan_total": 3497.5,
@@ -3225,7 +3225,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -3521,12 +3521,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 5,
+        "kasus": 3,
         "kasus_l": 0,
-        "kasus_p": 5,
+        "kasus_p": 3,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.1,
+        "ir": 0.06,
         "penduduk": 52307,
         "kepadatan": 900.9,
         "hujan_total": 3497.5,
@@ -3548,7 +3548,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -3871,7 +3871,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -4167,12 +4167,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 41,
+        "kasus": 47,
         "kasus_l": 0,
-        "kasus_p": 41,
+        "kasus_p": 47,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.44,
+        "ir": 0.51,
         "penduduk": 92505,
         "kepadatan": 813.4,
         "hujan_total": 3497.5,
@@ -4194,7 +4194,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -4490,12 +4490,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 138,
+        "kasus": 122,
         "kasus_l": 0,
-        "kasus_p": 138,
+        "kasus_p": 122,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 2.08,
+        "ir": 1.83,
         "penduduk": 66496,
         "kepadatan": 822.6,
         "hujan_total": 3497.5,
@@ -4517,7 +4517,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -4813,12 +4813,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 26,
+        "kasus": 12,
         "kasus_l": 0,
-        "kasus_p": 26,
+        "kasus_p": 12,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.36,
+        "ir": 0.17,
         "penduduk": 71309,
         "kepadatan": 3010.1,
         "hujan_total": 3497.5,
@@ -4840,7 +4840,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -5136,12 +5136,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 105,
+        "kasus": 7,
         "kasus_l": 0,
-        "kasus_p": 105,
+        "kasus_p": 7,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 2.25,
+        "ir": 0.15,
         "penduduk": 46707,
         "kepadatan": 1429.7,
         "hujan_total": 3497.5,
@@ -5163,7 +5163,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -5459,12 +5459,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 45,
+        "kasus": 5,
         "kasus_l": 0,
-        "kasus_p": 45,
+        "kasus_p": 5,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.54,
+        "ir": 0.06,
         "penduduk": 83155,
         "kepadatan": 1953.4,
         "hujan_total": 3497.5,
@@ -5486,7 +5486,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -5782,12 +5782,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 11,
+        "kasus": 14,
         "kasus_l": 0,
-        "kasus_p": 11,
+        "kasus_p": 14,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.23,
+        "ir": 0.29,
         "penduduk": 47761,
         "kepadatan": 898.3,
         "hujan_total": 3497.5,
@@ -5809,7 +5809,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -6105,12 +6105,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 35,
+        "kasus": 3,
         "kasus_l": 0,
-        "kasus_p": 35,
+        "kasus_p": 3,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 1.47,
+        "ir": 0.13,
         "penduduk": 23830,
         "kepadatan": 808.1,
         "hujan_total": 3497.5,
@@ -6132,7 +6132,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   },
@@ -6428,12 +6428,12 @@
         "hari_hujan_total": 198
       },
       "2025": {
-        "kasus": 2,
+        "kasus": 5,
         "kasus_l": 0,
-        "kasus_p": 2,
+        "kasus_p": 5,
         "meninggal": 0,
         "cfr": 0.0,
-        "ir": 0.03,
+        "ir": 0.08,
         "penduduk": 65545,
         "kepadatan": 724.3,
         "hujan_total": 3497.5,
@@ -6455,7 +6455,7 @@
         ],
         "hujan_rerata": 291.5,
         "hari_hujan_total": 198,
-        "keterangan": "Data 2025 belum tersedia; memakai nilai 2024 sebagai proxy."
+        "keterangan": "Data 2025 riil (DINKES Banjarnegara 2025)."
       }
     }
   }
