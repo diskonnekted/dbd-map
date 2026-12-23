@@ -441,7 +441,7 @@
       corrMode: 'within'
     };
 
-    let map, currentTileLayer, geoLayer, heatLayer, labelGroup, gpmLayer;
+    let map, currentTileLayer, geoLayer, heatLayer, labelGroup, gpmLayer, gpmLegendCtrl;
     let detailDbdChart = null, detailRainChart = null, corrScatterChart = null;
     let geoBounds = null;
 
@@ -504,6 +504,7 @@
     }
 
     function renderGpmLayer() {
+      if (gpmLegendCtrl) { map.removeControl(gpmLegendCtrl); gpmLegendCtrl = null; }
       if (gpmLayer) { map.removeLayer(gpmLayer); gpmLayer = null; }
       if (!state.showGpm) return;
       const yr = state.year === 'all' ? '2024' : state.year;
@@ -532,9 +533,9 @@
       });
       gpmLayer.addTo(map);
 
-      // Legend for GPM
-      let gpmLegend = L.control({ position: 'bottomright' });
-      gpmLegend.onAdd = function () {
+      // Legend for GPM (module-level so it can be removed before re-creating)
+      gpmLegendCtrl = L.control({ position: 'bottomright' });
+      gpmLegendCtrl.onAdd = function () {
         const div = L.DomUtil.create('div', 'gpm-legend-box');
         let html = `<div class="text-[11px] font-bold mb-1">Hujan GPM ${yr} (mm/thn)</div>`;
         const n = 5;
@@ -548,8 +549,7 @@
         div.innerHTML = html;
         return div;
       };
-      gpmLegend.addTo(map);
-      gpmLayer._legend = gpmLegend;
+      gpmLegendCtrl.addTo(map);
     }
 
     function fmtNum(val, dec = 0) {
