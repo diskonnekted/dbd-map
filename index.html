@@ -174,6 +174,10 @@
               <input type="checkbox" id="toggleLabels" checked class="rounded border-slate-300 text-red-600 focus:ring-red-500" />
               Label Kecamatan
             </label>
+            <label class="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer select-none">
+              <input type="checkbox" id="toggleGpm" class="rounded border-sky-400 text-sky-600 focus:ring-sky-500" />
+              <span class="font-medium">Hujan GPM</span>
+            </label>
             <button type="button" id="resetViewBtn" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold transition">
               Reset Peta
             </button>
@@ -427,6 +431,7 @@
       mode: 'kombinasi',
       basemap: 'gmaps_m',
       showLabels: true,
+      showGpm: false,
       polyOpacity: 0.48,
       heatRadius: 46,
       selectedKec: 'BANJARNEGARA',
@@ -436,9 +441,116 @@
       corrMode: 'within'
     };
 
-    let map, currentTileLayer, geoLayer, heatLayer, labelGroup;
+    let map, currentTileLayer, geoLayer, heatLayer, labelGroup, gpmLayer;
     let detailDbdChart = null, detailRainChart = null, corrScatterChart = null;
     let geoBounds = null;
+
+    // GPM grid footprints (0.1° cells) covering Banjarnegara, with cell centers
+    // GPM01D_E10935_S0735 -> lon [109.35,109.45], lat [-7.45,-7.35]
+    const GPM_GRIDS = [
+      // 3 lat rows (S0735 top, S0715 bottom) x 5 lon cols (E10935 west, E10985 east)
+      { id:'E10935_S0735', center:[-7.40, 109.40], box:[[109.35,-7.45],[109.35,-7.35],[109.45,-7.35],[109.45,-7.45]] },
+      { id:'E10945_S0735', center:[-7.40, 109.50], box:[[109.45,-7.45],[109.45,-7.35],[109.55,-7.35],[109.55,-7.45]] },
+      { id:'E10955_S0735', center:[-7.40, 109.60], box:[[109.55,-7.45],[109.55,-7.35],[109.65,-7.35],[109.65,-7.45]] },
+      { id:'E10965_S0735', center:[-7.40, 109.70], box:[[109.65,-7.45],[109.65,-7.35],[109.75,-7.35],[109.75,-7.45]] },
+      { id:'E10975_S0735', center:[-7.40, 109.80], box:[[109.75,-7.45],[109.75,-7.35],[109.85,-7.35],[109.85,-7.45]] },
+      { id:'E10935_S0725', center:[-7.30, 109.40], box:[[109.35,-7.35],[109.35,-7.25],[109.45,-7.25],[109.45,-7.35]] },
+      { id:'E10945_S0725', center:[-7.30, 109.50], box:[[109.45,-7.35],[109.45,-7.25],[109.55,-7.25],[109.55,-7.35]] },
+      { id:'E10955_S0725', center:[-7.30, 109.60], box:[[109.55,-7.35],[109.55,-7.25],[109.65,-7.25],[109.65,-7.35]] },
+      { id:'E10965_S0725', center:[-7.30, 109.70], box:[[109.65,-7.35],[109.65,-7.25],[109.75,-7.25],[109.75,-7.35]] },
+      { id:'E10975_S0725', center:[-7.30, 109.80], box:[[109.75,-7.35],[109.75,-7.25],[109.85,-7.25],[109.85,-7.35]] },
+      { id:'E10935_S0715', center:[-7.20, 109.40], box:[[109.35,-7.25],[109.35,-7.15],[109.45,-7.15],[109.45,-7.25]] },
+      { id:'E10945_S0715', center:[-7.20, 109.50], box:[[109.45,-7.25],[109.45,-7.15],[109.55,-7.15],[109.55,-7.25]] },
+      { id:'E10955_S0715', center:[-7.20, 109.60], box:[[109.55,-7.25],[109.55,-7.15],[109.65,-7.15],[109.65,-7.25]] },
+      { id:'E10965_S0715', center:[-7.20, 109.70], box:[[109.65,-7.25],[109.65,-7.15],[109.75,-7.15],[109.75,-7.25]] },
+      { id:'E10975_S0715', center:[-7.20, 109.80], box:[[109.75,-7.25],[109.75,-7.15],[109.85,-7.15],[109.85,-7.25]] }
+    ];
+    // GPM annual rainfall (mm) scraped from hidrologi.net, keyed by grid id
+    const GPM_RAIN = {
+      'E10935_S0735': { '2023': 2244.3, '2024': 2800.7, '2025': 1657.1 },
+      'E10945_S0735': { '2023': 2172.5, '2024': 2661.4, '2025': 1587.4 },
+      'E10955_S0735': { '2023': 2112.4, '2024': 2829.8, '2025': 1670.1 },
+      'E10965_S0735': { '2023': 1834.1, '2024': 2458.9, '2025': 1469.7 },
+      'E10975_S0735': { '2023': 2138.4, '2024': 2691.1, '2025': 1650.0 },
+      'E10935_S0725': { '2023': 1907.4, '2024': 2258.2, '2025': 1409.7 },
+      'E10945_S0725': { '2023': 1960.4, '2024': 2353.9, '2025': 1440.1 },
+      'E10955_S0725': { '2023': 2193.8, '2024': 2499.7, '2025': 1507.2 },
+      'E10965_S0725': { '2023': 2236.2, '2024': 2659.5, '2025': 1493.3 },
+      'E10975_S0725': { '2023': 2377.1, '2024': 2834.2, '2025': 1557.4 },
+      'E10935_S0715': { '2023': 2103.0, '2024': 2370.5, '2025': 1510.0 },
+      'E10945_S0715': { '2023': 1964.1, '2024': 2320.6, '2025': 1429.6 },
+      'E10955_S0715': { '2023': 1934.4, '2024': 2486.8, '2025': 1496.0 },
+      'E10965_S0715': { '2023': 2093.9, '2024': 2501.2, '2025': 1510.0 },
+      'E10975_S0715': { '2023': 2128.1, '2024': 2355.0, '2025': 1534.1 }
+    };
+
+    function gpmColorForRain(rain, minR, maxR) {
+      // blue -> cyan -> green -> yellow -> orange -> red
+      if (rain === null || rain === undefined || isNaN(rain)) return 'transparent';
+      const t = (rain - minR) / Math.max(1, (maxR - minR));
+      const stops = [
+        [37,99,235],   // blue-600
+        [6,182,212],   // cyan-500
+        [34,197,94],   // green-500
+        [234,179,8],   // yellow-500
+        [249,115,22],  // orange-500
+        [239,68,68]    // red-500
+      ];
+      const pos = Math.max(0, Math.min(1, t)) * (stops.length - 1);
+      const i = Math.floor(pos), f = pos - i;
+      const c = stops[i], d = stops[Math.min(stops.length - 1, i + 1)];
+      const mix = c.map((v, j) => Math.round(v + (d[j] - v) * f));
+      return `rgb(${mix[0]},${mix[1]},${mix[2]})`;
+    }
+
+    function renderGpmLayer() {
+      if (gpmLayer) { map.removeLayer(gpmLayer); gpmLayer = null; }
+      if (!state.showGpm) return;
+      const yr = state.year === 'all' ? '2024' : state.year;
+      const vals = GPM_GRIDS.map(g => GPM_RAIN[g.id] ? GPM_RAIN[g.id][yr] : null);
+      const valid = vals.filter(v => v !== null);
+      const minR = Math.min(...valid), maxR = Math.max(...valid);
+
+      gpmLayer = L.layerGroup();
+      GPM_GRIDS.forEach(g => {
+        const rain = GPM_RAIN[g.id] ? GPM_RAIN[g.id][yr] : null;
+        const poly = L.polygon(g.box.map(p => [p[1], p[0]]), {
+          color: '#ffffff',
+          weight: 1.2,
+          dashArray: '4 3',
+          fillColor: gpmColorForRain(rain, minR, maxR),
+          fillOpacity: 0.55,
+          interactive: true
+        });
+        poly.bindTooltip(
+          `<div class="text-xs font-bold">GPM Grid ${g.id.replace('_', ' ')}</div>
+           <div class="text-[11px]">${yr}: <b>${rain !== null ? fmtNum(rain,1) : '-'} mm/thn</b></div>
+           <div class="text-[11px]">Rerata: ${rain !== null ? fmtNum(rain/12,1) : '-'} mm/bln</div>`,
+          { sticky: true, direction: 'top' }
+        );
+        poly.addTo(gpmLayer);
+      });
+      gpmLayer.addTo(map);
+
+      // Legend for GPM
+      let gpmLegend = L.control({ position: 'bottomright' });
+      gpmLegend.onAdd = function () {
+        const div = L.DomUtil.create('div', 'gpm-legend-box');
+        let html = `<div class="text-[11px] font-bold mb-1">Hujan GPM ${yr} (mm/thn)</div>`;
+        const n = 5;
+        for (let i = n; i >= 0; i--) {
+          const val = minR + (maxR - minR) * (i / n);
+          const c = gpmColorForRain(val, minR, maxR);
+          html += `<div style="display:flex;align-items:center;gap:4px">
+                    <span style="width:14px;height:10px;background:${c};border:1px solid #94a3b8;display:inline-block"></span>
+                    <span class="text-[10px]">${fmtNum(val,0)}</span></div>`;
+        }
+        div.innerHTML = html;
+        return div;
+      };
+      gpmLegend.addTo(map);
+      gpmLayer._legend = gpmLegend;
+    }
 
     function fmtNum(val, dec = 0) {
       if (val === null || val === undefined || isNaN(val)) return '-';
@@ -738,7 +850,10 @@
         labelGroup.addTo(map);
       }
 
-      // 4. Update Legend
+      // 4. GPM Rainfall Grid Layer (overlay)
+      renderGpmLayer();
+
+      // 5. Update Legend
       const yrText = state.year === 'all' ? '2023–2025' : state.year;
       document.getElementById('legendTitle').textContent = `${meta.label} (${yrText})`;
       document.getElementById('legendMin').textContent = `${fmtNum(stats.min, meta.decimals)}`;
@@ -1298,6 +1413,11 @@
 
       document.getElementById('toggleLabels').addEventListener('change', e => {
         state.showLabels = e.target.checked;
+        renderMapLayers();
+      });
+
+      document.getElementById('toggleGpm').addEventListener('change', e => {
+        state.showGpm = e.target.checked;
         renderMapLayers();
       });
 
